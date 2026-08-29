@@ -3,19 +3,30 @@
 import { useState, useEffect, useCallback } from 'react'
 
 // ============================================================================
-// THEME
+// PREMIUM LIGHT THEME — Myntra pink accent on clean white
 // ============================================================================
 const C = {
-  bg: '#0A0B0F', card: '#13151B', cardHover: '#181A22',
-  border: '#1F222B', borderActive: '#2A2D38',
-  text: '#FFFFFF', textSec: '#9CA3AF', textDim: '#6B7280',
-  pink: '#FF3E6C', pinkDim: '#E91E63', pinkGlow: 'rgba(255, 62, 108, 0.15)',
-  emerald: '#10B981', amber: '#F59E0B', red: '#EF4444',
-  blue: '#3B82F6', purple: '#8B5CF6',
+  bg: '#F8F9FC',           // page background (cool light gray)
+  card: '#FFFFFF',         // card background (pure white)
+  cardHover: '#F9FAFB',    // card hover
+  border: '#E5E7EB',       // subtle borders
+  borderLight: '#F3F4F6',  // very light borders
+  borderActive: '#D1D5DB', // active borders
+  text: '#111827',         // primary text (charcoal)
+  textSec: '#6B7280',      // secondary text (medium gray)
+  textDim: '#9CA3AF',      // dim text (light gray)
+  pink: '#FF3E6C',         // Myntra signature pink
+  pinkLight: '#FFE4EC',    // light pink for backgrounds
+  pinkGlow: 'rgba(255, 62, 108, 0.08)',
+  emerald: '#10B981',
+  amber: '#F59E0B',
+  red: '#EF4444',
+  blue: '#3B82F6',
+  purple: '#8B5CF6',
 }
 
 const SENTIMENT_COLORS: Record<string, string> = {
-  positive: C.emerald, negative: C.red, neutral: C.textSec, mixed: C.amber,
+  positive: C.emerald, negative: C.red, neutral: C.textDim, mixed: C.amber,
 }
 const SOURCE_LABELS: Record<string, string> = {
   app_store: 'App Store', google_play: 'Google Play', reddit: 'Reddit',
@@ -46,12 +57,12 @@ interface InsightsData {
 }
 
 // ============================================================================
-// MAIN — 3 simple views
+// MAIN — 4 views: Dashboard, Ask Assistant, Sources, Opportunities
 // ============================================================================
-type View = 'sources' | 'discovery' | 'opportunities'
+type View = 'dashboard' | 'askassistant' | 'sources' | 'opportunities'
 
 export default function Home() {
-  const [view, setView] = useState<View>('discovery')
+  const [view, setView] = useState<View>('dashboard')
   const [data, setData] = useState<InsightsData | null>(null)
   const [loading, setLoading] = useState(true)
 
@@ -68,37 +79,40 @@ export default function Home() {
   useEffect(() => { fetchInsights() }, [fetchInsights])
 
   const navItems: { id: View; label: string; icon: string }[] = [
+    { id: 'dashboard', label: 'Dashboard', icon: '📊' },
+    { id: 'askassistant', label: 'Ask Assistant', icon: '💬' },
     { id: 'sources', label: 'Sources', icon: '📡' },
-    { id: 'discovery', label: 'Discovery', icon: '🔍' },
     { id: 'opportunities', label: 'Opportunities', icon: '🎯' },
   ]
 
   return (
-    <div className="min-h-screen flex" style={{ backgroundColor: C.bg }}>
-      {/* SIDEBAR */}
-      <aside className="w-56 fixed h-screen z-20 flex flex-col" style={{ backgroundColor: C.card, borderRight: `1px solid ${C.border}` }}>
-        <div className="p-5" style={{ borderBottom: `1px solid ${C.border}` }}>
+    <div className="min-h-screen flex" style={{ backgroundColor: C.bg, fontFamily: 'Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif' }}>
+      {/* ===== SIDEBAR ===== */}
+      <aside className="w-60 fixed h-screen z-20 flex flex-col" style={{ backgroundColor: C.card, borderRight: `1px solid ${C.border}` }}>
+        {/* Logo */}
+        <div className="px-5 py-5" style={{ borderBottom: `1px solid ${C.borderLight}` }}>
           <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-lg flex items-center justify-center text-lg" style={{ backgroundColor: C.pink, boxShadow: `0 0 20px ${C.pinkGlow}` }}>
-              ✨
+            <div className="w-9 h-9 rounded-xl flex items-center justify-center" style={{ backgroundColor: C.pink }}>
+              <span className="text-white text-sm font-bold">M</span>
             </div>
             <div>
               <div className="font-bold text-sm leading-tight" style={{ color: C.text }}>Discovery Engine</div>
-              <div className="text-[11px] leading-tight" style={{ color: C.textDim }}>Myntra Wishlist Study</div>
+              <div className="text-[11px] leading-tight" style={{ color: C.emerald, fontWeight: 500 }}>Myntra Study</div>
             </div>
           </div>
         </div>
 
-        <nav className="flex-1 p-3 space-y-1">
+        {/* Nav */}
+        <nav className="flex-1 px-3 py-4 space-y-1">
           {navItems.map((item) => {
             const active = view === item.id
             return (
               <button
                 key={item.id}
                 onClick={() => setView(item.id)}
-                className="w-full flex items-center gap-3 px-3 py-3 rounded-lg transition text-left"
+                className="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg transition text-left"
                 style={{
-                  backgroundColor: active ? C.pinkGlow : 'transparent',
+                  backgroundColor: active ? C.pinkLight : 'transparent',
                   borderLeft: active ? `3px solid ${C.pink}` : '3px solid transparent',
                 }}
               >
@@ -109,45 +123,47 @@ export default function Home() {
           })}
         </nav>
 
+        {/* Pipeline status */}
         {data?.overview && (
-          <div className="p-4" style={{ borderTop: `1px solid ${C.border}` }}>
-            <div className="text-[11px] mb-2" style={{ color: C.textDim }}>Pipeline Status</div>
-            <div className="flex items-center justify-between text-xs mb-1">
+          <div className="px-5 py-4" style={{ borderTop: `1px solid ${C.borderLight}` }}>
+            <div className="text-[11px] font-semibold uppercase tracking-wider mb-2" style={{ color: C.textDim }}>Pipeline</div>
+            <div className="flex items-center justify-between text-xs mb-1.5">
               <span style={{ color: C.textSec }}>Reviews</span>
-              <span style={{ color: C.text }}>{data.overview.total}</span>
+              <span className="font-semibold" style={{ color: C.text }}>{data.overview.total}</span>
             </div>
-            <div className="flex items-center justify-between text-xs mb-1">
+            <div className="flex items-center justify-between text-xs mb-1.5">
               <span style={{ color: C.textSec }}>Analyzed</span>
-              <span style={{ color: C.emerald }}>{data.overview.completed}</span>
+              <span className="font-semibold" style={{ color: C.emerald }}>{data.overview.completed}</span>
             </div>
             {data.overview.pending > 0 && (
               <div className="flex items-center justify-between text-xs">
                 <span style={{ color: C.textSec }}>Pending</span>
-                <span style={{ color: C.amber }}>{data.overview.pending}</span>
+                <span className="font-semibold" style={{ color: C.amber }}>{data.overview.pending}</span>
               </div>
             )}
           </div>
         )}
       </aside>
 
-      {/* MAIN */}
-      <main className="flex-1 ml-56 min-h-screen flex flex-col">
+      {/* ===== MAIN ===== */}
+      <main className="flex-1 ml-60 min-h-screen flex flex-col">
         <header className="px-8 py-4 sticky top-0 z-10" style={{ backgroundColor: C.bg, borderBottom: `1px solid ${C.border}` }}>
           <div className="flex items-center justify-between">
             <div>
-              <h1 className="text-xl font-bold capitalize" style={{ color: C.text }}>
+              <h1 className="text-lg font-bold" style={{ color: C.text }}>
                 {navItems.find(n => n.id === view)?.label}
               </h1>
               <p className="text-sm" style={{ color: C.textSec }}>
+                {view === 'dashboard' && 'Overview of feedback analysis, trends & metrics'}
+                {view === 'askassistant' && 'Ask questions about the feedback — powered by RAG'}
                 {view === 'sources' && 'Real data collection from 6 public sources'}
-                {view === 'discovery' && 'Answers to the 10 research questions — with evidence'}
                 {view === 'opportunities' && 'Ranked, quantified & compared — beyond sentiment analysis'}
               </p>
             </div>
             {data?.overview && (
               <div className="flex items-center gap-4 text-sm">
                 <span style={{ color: C.textSec }}>📊 {data.overview.total} reviews</span>
-                <span style={{ color: C.emerald }}>✓ {data.overview.completed} analyzed</span>
+                <span style={{ color: C.emerald, fontWeight: 500 }}>✓ {data.overview.completed} analyzed</span>
               </div>
             )}
           </div>
@@ -159,20 +175,347 @@ export default function Home() {
               <div className="w-8 h-8 rounded-full animate-spin" style={{ border: `3px solid ${C.border}`, borderTopColor: C.pink }} />
             </div>
           ) : (
-            <div className="fade-in-up">
+            <div style={{ animation: 'fadeIn 0.3s ease-out' }}>
+              {view === 'dashboard' && <DashboardView data={data} />}
+              {view === 'askassistant' && <AskAssistantView />}
               {view === 'sources' && <SourcesView onRefresh={fetchInsights} />}
-              {view === 'discovery' && <DiscoveryView data={data} />}
               {view === 'opportunities' && <OpportunitiesView data={data} />}
             </div>
           )}
         </div>
       </main>
+
+      <style>{`
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+      `}</style>
     </div>
   )
 }
 
 // ============================================================================
-// VIEW 1: SOURCES
+// VIEW 1: DASHBOARD — all graphs & metrics (NO opportunities ranking)
+// ============================================================================
+function DashboardView({ data }: { data: InsightsData | null }) {
+  const [reviews, setReviews] = useState<any[]>([])
+
+  useEffect(() => {
+    fetch('/api/reviews?limit=100').then(r => r.json()).then(json => setReviews(json.reviews || [])).catch(() => {})
+  }, [])
+
+  if (!data) return null
+
+  const sentimentData = Object.entries(data.sentimentBreakdown).map(([name, value]) => ({ name: prettify(name), value, key: name }))
+  const categoryData = Object.entries(data.categoryBreakdown).map(([name, value]) => ({ name: prettify(name), value })).sort((a, b) => b.value - a.value)
+  const sourceData = Object.entries(data.sourceBreakdown).map(([name, value]) => ({ name: SOURCE_LABELS[name] || prettify(name), value, key: name }))
+  const funnelData = Object.entries(data.funnelBreakdown).map(([name, value]) => ({ name: prettify(name), value }))
+  const intentData = Object.entries(data.intentBreakdown).map(([name, value]) => ({ name: prettify(name), value, key: name }))
+
+  const totalReviews = data.overview.total || 1
+  const completedReviews = data.overview.completed || 1
+  const negCount = data.sentimentBreakdown.negative || 0
+  const posCount = data.sentimentBreakdown.positive || 0
+  const metricRelevantPct = Math.round((data.overview.metricRelevantCount / completedReviews) * 100)
+  const bookmarkPct = Math.round(((data.intentBreakdown.aspirational_bookmark || 0) / completedReviews) * 100)
+
+  const maxCat = Math.max(...categoryData.map(c => c.value), 1)
+  const maxFunnel = Math.max(...funnelData.map(f => f.value), 1)
+  const maxSource = Math.max(...sourceData.map(s => s.value), 1)
+
+  return (
+    <div className="max-w-5xl space-y-6">
+      {/* Beyond Sentiment banner */}
+      <div className="rounded-2xl p-6" style={{ background: `linear-gradient(135deg, ${C.pink} 0%, ${C.pink}cc 100%)`, boxShadow: '0 4px 20px rgba(255, 62, 108, 0.15)' }}>
+        <div className="flex items-start justify-between">
+          <div className="flex-1">
+            <div className="flex items-center gap-2 mb-2">
+              <span className="text-white text-xs font-semibold uppercase tracking-wider opacity-90">Beyond Sentiment Analysis</span>
+            </div>
+            <h2 className="text-2xl font-bold text-white mb-2">Identify, Quantify & Compare Opportunities</h2>
+            <p className="text-sm text-white/90 max-w-2xl">
+              We go beyond summarizing reviews or sentiment. We extract 13 structured fields per review, quantify opportunity areas with composite scores, and compare them on impact vs. solvability — without monetary incentives.
+            </p>
+          </div>
+          <div className="text-right">
+            <div className="text-4xl font-black text-white">{data.overview.completed}</div>
+            <div className="text-xs text-white/70">reviews analyzed</div>
+          </div>
+        </div>
+      </div>
+
+      {/* KPI cards */}
+      <div className="grid grid-cols-4 gap-4">
+        <KpiCard label="Total Reviews" value={data.overview.total} sub="collected" icon="📊" color={C.pink} />
+        <KpiCard label="Analyzed" value={data.overview.completed} sub="AI processed" icon="✓" color={C.emerald} />
+        <KpiCard label="Metric Relevant" value={`${metricRelevantPct}%`} sub="affects conversion" icon="🎯" color={C.blue} />
+        <KpiCard label="Bookmarks" value={`${bookmarkPct}%`} sub="not real intent" icon="🔖" color={C.amber} />
+      </div>
+
+      {/* Charts grid */}
+      <div className="grid grid-cols-2 gap-5">
+        {/* Sentiment distribution */}
+        <Card title="Sentiment Distribution" subtitle="Overall tone of feedback">
+          <div className="space-y-3 mt-3">
+            {sentimentData.map((s, i) => {
+              const pct = Math.round((s.value / completedReviews) * 100)
+              return (
+                <div key={i}>
+                  <div className="flex items-center justify-between mb-1">
+                    <div className="flex items-center gap-2">
+                      <span className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: SENTIMENT_COLORS[s.key] || C.textDim }} />
+                      <span className="text-xs font-medium" style={{ color: C.text }}>{s.name}</span>
+                    </div>
+                    <span className="text-xs" style={{ color: C.textSec }}>{s.value} ({pct}%)</span>
+                  </div>
+                  <div className="h-2 rounded-full overflow-hidden" style={{ backgroundColor: C.borderLight }}>
+                    <div className="h-full rounded-full" style={{ width: `${pct}%`, backgroundColor: SENTIMENT_COLORS[s.key] || C.textDim }} />
+                  </div>
+                </div>
+              )
+            })}
+          </div>
+        </Card>
+
+        {/* Category breakdown */}
+        <Card title="Feedback by Category" subtitle="What users talk about">
+          <div className="space-y-2 mt-3">
+            {categoryData.slice(0, 7).map((c, i) => (
+              <div key={i} className="flex items-center gap-3">
+                <div className="w-24 text-xs font-medium flex-shrink-0" style={{ color: C.text }}>{c.name}</div>
+                <div className="flex-1 h-5 rounded-md overflow-hidden" style={{ backgroundColor: C.borderLight }}>
+                  <div className="h-full rounded-md flex items-center justify-end pr-2" style={{ width: `${(c.value / maxCat) * 100}%`, backgroundColor: C.pink, minWidth: '24px' }}>
+                    <span className="text-[10px] font-bold text-white">{c.value}</span>
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        </Card>
+
+        {/* Funnel stage */}
+        <Card title="Funnel Stage Distribution" subtitle="Where friction lives in the journey">
+          <div className="space-y-2 mt-3">
+            {funnelData.map((f, i) => (
+              <div key={i} className="flex items-center gap-3">
+                <div className="w-28 text-xs font-medium flex-shrink-0" style={{ color: C.text }}>{f.name}</div>
+                <div className="flex-1 h-5 rounded-md overflow-hidden" style={{ backgroundColor: C.borderLight }}>
+                  <div className="h-full rounded-md flex items-center justify-end pr-2" style={{ width: `${(f.value / maxFunnel) * 100}%`, backgroundColor: C.blue, minWidth: '24px' }}>
+                    <span className="text-[10px] font-bold text-white">{f.value}</span>
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        </Card>
+
+        {/* Source breakdown */}
+        <Card title="Reviews by Source" subtitle="Where feedback comes from">
+          <div className="space-y-2 mt-3">
+            {sourceData.map((s, i) => {
+              const pct = Math.round((s.value / totalReviews) * 100)
+              return (
+                <div key={i} className="flex items-center gap-3">
+                  <div className="w-24 text-xs font-medium flex-shrink-0" style={{ color: C.text }}>{s.name}</div>
+                  <div className="flex-1 h-5 rounded-md overflow-hidden" style={{ backgroundColor: C.borderLight }}>
+                    <div className="h-full rounded-md flex items-center justify-end pr-2" style={{ width: `${(s.value / maxSource) * 100}%`, backgroundColor: [C.pink, C.blue, C.amber, C.purple, C.emerald][i % 5], minWidth: '24px' }}>
+                      <span className="text-[10px] font-bold text-white">{s.value}</span>
+                    </div>
+                  </div>
+                  <span className="text-[10px] w-8 text-right" style={{ color: C.textDim }}>{pct}%</span>
+                </div>
+              )
+            })}
+          </div>
+        </Card>
+      </div>
+
+      {/* Intent type */}
+      <Card title="Wishlist Intent Type" subtitle="Genuine purchase intent vs bookmarking">
+        <div className="flex gap-3 mt-3">
+          {intentData.map((item, i) => {
+            const pct = Math.round((item.value / completedReviews) * 100)
+            const isBookmark = item.key.includes('aspirational') || item.key.includes('bookmark')
+            return (
+              <div key={i} className="flex-1 rounded-xl p-4" style={{ backgroundColor: isBookmark ? 'rgba(245,158,11,0.06)' : 'rgba(16,185,129,0.06)', border: `1px solid ${isBookmark ? 'rgba(245,158,11,0.15)' : 'rgba(16,185,129,0.15)'}` }}>
+                <div className="text-2xl font-bold" style={{ color: C.text }}>{item.value}</div>
+                <div className="text-xs mt-0.5" style={{ color: C.textSec }}>{item.name}</div>
+                <div className="text-xs font-medium mt-1" style={{ color: isBookmark ? C.amber : C.emerald }}>{pct}%</div>
+              </div>
+            )
+          })}
+        </div>
+      </Card>
+
+      {/* Recent reviews preview */}
+      <Card title="Recent Reviews" subtitle="Latest analyzed feedback">
+        <div className="space-y-2 mt-3 max-h-64 overflow-y-auto">
+          {reviews.slice(0, 6).map((r, i) => (
+            <div key={i} className="rounded-lg p-3" style={{ backgroundColor: C.cardHover, border: `1px solid ${C.borderLight}` }}>
+              <div className="flex items-center gap-2 mb-1">
+                {r.sentiment && <span className="px-1.5 py-0.5 rounded text-[10px] font-medium" style={{ backgroundColor: (SENTIMENT_COLORS[r.sentiment] || C.textDim) + '20', color: SENTIMENT_COLORS[r.sentiment] || C.textDim }}>{r.sentiment}</span>}
+                {r.category && <span className="px-1.5 py-0.5 rounded text-[10px] font-medium" style={{ backgroundColor: C.borderLight, color: C.textSec }}>{prettify(r.category)}</span>}
+                <span className="text-[10px] ml-auto" style={{ color: C.textDim }}>{SOURCE_LABELS[r.source] || r.source}</span>
+              </div>
+              <p className="text-xs line-clamp-2" style={{ color: C.textSec }}>{r.reviewText}</p>
+            </div>
+          ))}
+        </div>
+      </Card>
+    </div>
+  )
+}
+
+// ============================================================================
+// VIEW 2: ASK ASSISTANT — chat interface matching the reference screenshot
+// ============================================================================
+function AskAssistantView() {
+  const [messages, setMessages] = useState<{ role: string; content: string; sources?: any[] }[]>([])
+  const [input, setInput] = useState('')
+  const [loading, setLoading] = useState(false)
+
+  const suggestedQuestions = [
+    'Why do users add items to wishlist but never buy them?',
+    'What are the biggest blockers to wishlist conversion?',
+    'How do occasion shoppers behave differently?',
+    'What do users do outside the app before purchasing?',
+  ]
+
+  const ask = async (q: string) => {
+    if (!q.trim() || loading) return
+    setInput('')
+    setLoading(true)
+    setMessages(prev => [...prev, { role: 'user', content: q }])
+    try {
+      const res = await fetch('/api/chat', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ question: q }),
+      })
+      const json = await res.json()
+      if (json.success) {
+        setMessages(prev => [...prev, { role: 'assistant', content: json.answer, sources: json.sources }])
+      } else {
+        setMessages(prev => [...prev, { role: 'assistant', content: 'Sorry, I could not process that.' }])
+      }
+    } catch {
+      setMessages(prev => [...prev, { role: 'assistant', content: 'An error occurred.' }])
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  return (
+    <div className="max-w-3xl mx-auto">
+      {/* Header */}
+      <div className="text-center mb-8">
+        <div className="inline-flex items-center justify-center w-14 h-14 rounded-2xl mb-4" style={{ backgroundColor: C.pink, boxShadow: '0 4px 20px rgba(255, 62, 108, 0.2)' }}>
+          <span className="text-2xl">💬</span>
+        </div>
+        <h2 className="text-2xl font-bold mb-2" style={{ color: C.text }}>What do you want to discover?</h2>
+        <p className="text-sm max-w-lg mx-auto" style={{ color: C.textSec }}>
+          Ask a question about user feedback on Myntra wishlists. Answers are grounded in real reviews with cited sources.
+        </p>
+      </div>
+
+      {/* Suggested questions */}
+      {messages.length === 0 && (
+        <div className="space-y-3 mb-6">
+          {suggestedQuestions.map((q, i) => (
+            <button
+              key={i}
+              onClick={() => ask(q)}
+              className="w-full flex items-center gap-3 rounded-xl p-4 text-left transition group"
+              style={{ backgroundColor: C.card, border: `1px solid ${C.border}`, boxShadow: '0 1px 3px rgba(0,0,0,0.04)' }}
+              onMouseEnter={(e) => { e.currentTarget.style.borderColor = C.pink; e.currentTarget.style.boxShadow = '0 4px 12px rgba(255, 62, 108, 0.08)' }}
+              onMouseLeave={(e) => { e.currentTarget.style.borderColor = C.border; e.currentTarget.style.boxShadow = '0 1px 3px rgba(0,0,0,0.04)' }}
+            >
+              <div className="w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0" style={{ backgroundColor: C.pinkLight }}>
+                <span className="text-sm">⚡</span>
+              </div>
+              <span className="text-sm font-medium flex-1" style={{ color: C.text }}>{q}</span>
+              <span className="text-sm" style={{ color: C.textDim }}>→</span>
+            </button>
+          ))}
+        </div>
+      )}
+
+      {/* Messages */}
+      {messages.length > 0 && (
+        <div className="space-y-4 mb-6">
+          {messages.map((msg, i) => (
+            <div key={i} className={msg.role === 'user' ? 'flex justify-end' : 'flex justify-start'}>
+              <div className="max-w-[85%] rounded-2xl px-4 py-3"
+                style={{
+                  backgroundColor: msg.role === 'user' ? C.pink : C.card,
+                  color: msg.role === 'user' ? '#fff' : C.text,
+                  border: msg.role === 'user' ? 'none' : `1px solid ${C.border}`,
+                  boxShadow: msg.role === 'user' ? 'none' : '0 1px 3px rgba(0,0,0,0.04)',
+                }}>
+                <div className="text-sm whitespace-pre-wrap leading-relaxed">{msg.content}</div>
+                {msg.sources && msg.sources.length > 0 && (
+                  <div className="mt-3 pt-3" style={{ borderTop: `1px solid ${C.borderLight}` }}>
+                    <div className="text-xs font-semibold mb-2" style={{ color: C.textDim }}>Sources ({msg.sources.length})</div>
+                    <div className="space-y-1.5">
+                      {msg.sources.slice(0, 3).map((s: any, j: number) => (
+                        <div key={j} className="text-xs rounded-lg p-2" style={{ backgroundColor: C.cardHover, border: `1px solid ${C.borderLight}` }}>
+                          <div className="flex items-center gap-1.5 mb-1">
+                            {s.sentiment && <span className="px-1.5 py-0.5 rounded text-[10px] font-medium" style={{ backgroundColor: (SENTIMENT_COLORS[s.sentiment] || C.textDim) + '20', color: SENTIMENT_COLORS[s.sentiment] || C.textDim }}>{s.sentiment}</span>}
+                            {s.blockerType && <span className="px-1.5 py-0.5 rounded text-[10px] font-medium" style={{ backgroundColor: C.pinkLight, color: C.pink }}>{prettify(s.blockerType)}</span>}
+                            <span className="text-[10px]" style={{ color: C.textDim }}>{s.sourceLabel}</span>
+                          </div>
+                          <p className="italic" style={{ color: C.textSec }}>"{s.text}"</p>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+            </div>
+          ))}
+          {loading && (
+            <div className="flex justify-start">
+              <div className="rounded-2xl px-4 py-3" style={{ backgroundColor: C.card, border: `1px solid ${C.border}` }}>
+                <div className="flex gap-1">
+                  <span className="w-2 h-2 rounded-full animate-bounce" style={{ backgroundColor: C.pink, animationDelay: '0ms' }} />
+                  <span className="w-2 h-2 rounded-full animate-bounce" style={{ backgroundColor: C.pink, animationDelay: '150ms' }} />
+                  <span className="w-2 h-2 rounded-full animate-bounce" style={{ backgroundColor: C.pink, animationDelay: '300ms' }} />
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Input */}
+      <div className="sticky bottom-4">
+        <div className="rounded-xl flex items-center gap-2 p-2" style={{ backgroundColor: C.card, border: `1px solid ${C.border}`, boxShadow: '0 4px 12px rgba(0,0,0,0.06)' }}>
+          <input
+            type="text"
+            value={input}
+            onChange={e => setInput(e.target.value)}
+            onKeyDown={e => e.key === 'Enter' && ask(input)}
+            placeholder="Ask a custom question..."
+            className="flex-1 px-3 py-2 text-sm bg-transparent outline-none"
+            style={{ color: C.text }}
+          />
+          <button
+            onClick={() => ask(input)}
+            disabled={!input.trim() || loading}
+            className="px-4 py-2 rounded-lg text-white text-sm font-medium transition disabled:opacity-50"
+            style={{ backgroundColor: C.pink }}
+          >
+            Ask AI
+          </button>
+        </div>
+        <p className="text-center text-xs mt-2" style={{ color: C.textDim }}>
+          AI-generated responses may contain inaccuracies. Answers are grounded in processed reviews.
+        </p>
+      </div>
+    </div>
+  )
+}
+
+// ============================================================================
+// VIEW 3: SOURCES — real data collection
 // ============================================================================
 function SourcesView({ onRefresh }: { onRefresh: () => void }) {
   const [collectors, setCollectors] = useState<any[]>([])
@@ -206,25 +549,23 @@ function SourcesView({ onRefresh }: { onRefresh: () => void }) {
 
   return (
     <div className="max-w-4xl space-y-6">
-      <div className="rounded-xl p-5" style={{ backgroundColor: C.card, border: `1px solid ${C.border}`, borderLeft: `4px solid ${C.pink}` }}>
-        <div className="flex items-center justify-between">
-          <div>
-            <h2 className="font-bold mb-1" style={{ color: C.text }}>Real Data Collection</h2>
-            <p className="text-sm" style={{ color: C.textSec }}>6 sources · pulls actual reviews from public platforms · no fake data</p>
-          </div>
-          <button
-            onClick={handleCollect}
-            disabled={collecting}
-            className="flex items-center gap-2 px-4 py-2.5 rounded-lg text-white text-sm font-semibold transition disabled:opacity-60"
-            style={{ backgroundColor: C.pink, boxShadow: `0 4px 12px ${C.pinkGlow}` }}
-          >
-            {collecting ? '⏳ Collecting...' : '▶ Collect All'}
-          </button>
+      <div className="rounded-2xl p-5 flex items-center justify-between" style={{ backgroundColor: C.card, border: `1px solid ${C.border}`, boxShadow: '0 1px 3px rgba(0,0,0,0.04)' }}>
+        <div>
+          <h2 className="font-bold mb-1" style={{ color: C.text }}>Real Data Collection</h2>
+          <p className="text-sm" style={{ color: C.textSec }}>6 sources · pulls actual reviews from public platforms · no fake data</p>
         </div>
+        <button
+          onClick={handleCollect}
+          disabled={collecting}
+          className="flex items-center gap-2 px-4 py-2.5 rounded-lg text-white text-sm font-semibold transition disabled:opacity-60"
+          style={{ backgroundColor: C.pink, boxShadow: '0 4px 12px rgba(255, 62, 108, 0.2)' }}
+        >
+          {collecting ? '⏳ Collecting...' : '▶ Collect All'}
+        </button>
       </div>
 
       {result && (
-        <div className="rounded-lg p-4" style={{ backgroundColor: 'rgba(16,185,129,0.08)', border: `1px solid rgba(16,185,129,0.2)` }}>
+        <div className="rounded-xl p-4" style={{ backgroundColor: 'rgba(16,185,129,0.06)', border: `1px solid rgba(16,185,129,0.2)` }}>
           <div className="text-sm font-medium mb-1" style={{ color: C.emerald }}>✓ Collection complete</div>
           <div className="text-xs" style={{ color: C.textSec }}>
             📊 Collected: {result.collected} · Inserted: {result.inserted} · Duplicates: {result.duplicates}
@@ -240,12 +581,12 @@ function SourcesView({ onRefresh }: { onRefresh: () => void }) {
           <div className="w-6 h-6 rounded-full animate-spin" style={{ border: `2px solid ${C.border}`, borderTopColor: C.pink }} />
         </div>
       ) : (
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-2 gap-4">
           {collectors.map((c, i) => (
-            <div key={c.source} className="rounded-xl p-4" style={{ backgroundColor: C.card, border: `1px solid ${C.border}` }}>
+            <div key={c.source} className="rounded-xl p-4" style={{ backgroundColor: C.card, border: `1px solid ${C.border}`, boxShadow: '0 1px 3px rgba(0,0,0,0.04)' }}>
               <div className="flex items-start justify-between mb-2">
                 <div className="flex items-center gap-2.5">
-                  <div className="w-9 h-9 rounded-lg flex items-center justify-center text-lg" style={{ backgroundColor: C.bg }}>{c.icon}</div>
+                  <div className="w-10 h-10 rounded-lg flex items-center justify-center text-lg" style={{ backgroundColor: C.cardHover }}>{c.icon}</div>
                   <div>
                     <div className="font-semibold text-sm" style={{ color: C.text }}>{c.name}</div>
                     <div className="text-[11px]" style={{ color: C.textDim }}>{c.method}</div>
@@ -254,7 +595,7 @@ function SourcesView({ onRefresh }: { onRefresh: () => void }) {
                 <span className="w-2 h-2 rounded-full" style={{ backgroundColor: C.emerald }} />
               </div>
               <p className="text-xs mb-3" style={{ color: C.textSec }}>{c.desc}</p>
-              <div className="flex items-center justify-between pt-2" style={{ borderTop: `1px solid ${C.border}` }}>
+              <div className="flex items-center justify-between pt-2" style={{ borderTop: `1px solid ${C.borderLight}` }}>
                 <span className="text-lg font-bold" style={{ color: C.text }}>{c.count}</span>
                 <span className="text-[11px]" style={{ color: C.textDim }}>reviews collected</span>
               </div>
@@ -263,16 +604,16 @@ function SourcesView({ onRefresh }: { onRefresh: () => void }) {
         </div>
       )}
 
-      <div className="rounded-xl p-5" style={{ backgroundColor: C.card, border: `1px solid ${C.border}` }}>
+      <div className="rounded-2xl p-5" style={{ backgroundColor: C.card, border: `1px solid ${C.border}` }}>
         <h3 className="font-bold mb-3 text-sm" style={{ color: C.text }}>How Real Collection Works</h3>
-        <div className="grid grid-cols-3 gap-3">
+        <div className="grid grid-cols-3 gap-4">
           {[
             { step: '1', title: 'Collect', desc: 'Pull real reviews from 6 public sources', icon: '📡' },
             { step: '2', title: 'AI Process', desc: 'Extract 13 structured fields per review', icon: '✨' },
             { step: '3', title: 'Analyze', desc: 'Quantify & rank opportunities', icon: '🎯' },
           ].map((s, i) => (
             <div key={i} className="flex gap-2.5">
-              <div className="w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0 text-sm" style={{ backgroundColor: C.pinkGlow }}>{s.icon}</div>
+              <div className="w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0 text-sm" style={{ backgroundColor: C.pinkLight }}>{s.icon}</div>
               <div>
                 <div className="text-xs font-semibold" style={{ color: C.text }}>{s.step}. {s.title}</div>
                 <div className="text-[11px]" style={{ color: C.textSec }}>{s.desc}</div>
@@ -286,141 +627,7 @@ function SourcesView({ onRefresh }: { onRefresh: () => void }) {
 }
 
 // ============================================================================
-// VIEW 2: DISCOVERY — answers the 10 research questions
-// ============================================================================
-function DiscoveryView({ data }: { data: InsightsData | null }) {
-  const [reviews, setReviews] = useState<any[]>([])
-  useEffect(() => {
-    fetch('/api/reviews?limit=100').then(r => r.json()).then(json => setReviews(json.reviews || [])).catch(() => {})
-  }, [])
-
-  if (!data) return null
-
-  const findVerbatims = (keywords: string[], count: number = 3) => {
-    const lower = keywords.map(k => k.toLowerCase())
-    return reviews.filter(r => {
-      const text = r.reviewText.toLowerCase()
-      return lower.some(k => text.includes(k))
-    }).slice(0, count)
-  }
-
-  const topBlocker = Object.entries(data.blockerBreakdown).filter(([k]) => k !== 'none').sort((a, b) => b[1] - a[1])[0]
-  const genuinePct = Math.round(((data.intentBreakdown.genuine_intent || 0) + (data.intentBreakdown.deliberation || 0)) / data.overview.completed * 100)
-  const bookmarkPct = Math.round((data.intentBreakdown.aspirational_bookmark || 0) / data.overview.completed * 100)
-
-  const questions = [
-    {
-      n: 1,
-      q: 'Why do users add fashion products to their wishlist?',
-      answer: `${genuinePct}% add items with real purchase intent — to compare, wait for the right moment, or plan a purchase. ${bookmarkPct}% use it purely as a bookmark/mood board.`,
-      verbatims: findVerbatims(['save', 'wishlist', 'later', 'compare']),
-      stat: `${genuinePct}% real intent`,
-    },
-    {
-      n: 2,
-      q: 'What prevents wishlisted products from eventually being purchased?',
-      answer: `The top blocker is "${topBlocker ? prettify(topBlocker[0]) : 'N/A'}" with ${topBlocker?.[1] || 0} mentions. Users postpone due to sizing uncertainty, styling doubt, and comparison paralysis.`,
-      verbatims: findVerbatims(['size', 'fit', 'confused', 'unsure', 'compare']),
-      stat: `${topBlocker?.[1] || 0} mentions`,
-    },
-    {
-      n: 3,
-      q: 'What uncertainties remain after users have identified a product they like?',
-      answer: `Fit/size (${data.categoryBreakdown.sizing || 0} mentions), styling/occasion match (${data.categoryBreakdown.styling || 0}), and quality (${data.categoryBreakdown.quality || 0}) are the top uncertainties. Users like the product but can't confirm it will work for them.`,
-      verbatims: findVerbatims(['fit', 'size', 'style', 'occasion', 'quality']),
-      stat: `${(data.categoryBreakdown.sizing || 0) + (data.categoryBreakdown.styling || 0)} fit+styling`,
-    },
-    {
-      n: 4,
-      q: 'What causes users to postpone a purchase?',
-      answer: `Postponement is driven by price anxiety (${data.categoryBreakdown.price || 0} mentions waiting for sales), occasion timing (${data.intentBreakdown.occasion_deferred || 0} deferred to events), and decision uncertainty.`,
-      verbatims: findVerbatims(['wait', 'sale', 'later', 'salary', 'occasion']),
-      stat: `${data.intentBreakdown.occasion_deferred || 0} deferred`,
-    },
-    {
-      n: 5,
-      q: 'How do users compare multiple shortlisted products?',
-      answer: `Users manually compare by scrolling through their wishlist — ${data.blockerBreakdown.comparison_paralysis || 0} mention comparison paralysis. There's no built-in comparison feature.`,
-      verbatims: findVerbatims(['compare', 'between', 'vs', 'which', 'decide']),
-      stat: `${data.blockerBreakdown.comparison_paralysis || 0} paralyzed`,
-    },
-    {
-      n: 6,
-      q: 'What information do users seek outside Myntra before purchasing?',
-      answer: `Users visit local stores, check Instagram for real photos, watch YouTube reviews, ask friends/family on WhatsApp, and check competitor apps (Zara, Amazon).`,
-      verbatims: findVerbatims(['store', 'instagram', 'youtube', 'friend', 'mom', 'zara']),
-      stat: 'External actions',
-    },
-    {
-      n: 7,
-      q: 'What role do fit, size, styling, price, reviews, occasion and social validation play?',
-      answer: `Sizing is #1 (${data.categoryBreakdown.sizing || 0}), followed by styling (${data.categoryBreakdown.styling || 0}), price (${data.categoryBreakdown.price || 0}), and social proof (${data.categoryBreakdown.social_proof || 0}). These directly block the purchase decision.`,
-      verbatims: findVerbatims(['size', 'style', 'price', 'review', 'photo', 'occasion']),
-      stat: `${(data.categoryBreakdown.sizing || 0) + (data.categoryBreakdown.styling || 0) + (data.categoryBreakdown.price || 0)} total`,
-    },
-    {
-      n: 8,
-      q: 'When do users use the wishlist as genuine purchase intent vs just a bookmarking mechanism?',
-      answer: `${data.intentBreakdown.genuine_intent || 0} reviews show genuine intent, ${data.intentBreakdown.deliberation || 0} show deliberation, but ${data.intentBreakdown.aspirational_bookmark || 0} (${bookmarkPct}%) are pure aspirational bookmarks. This sets a ceiling on conversion.`,
-      verbatims: findVerbatims(['inspiration', 'mood', 'someday', 'never', 'dream']),
-      stat: `${bookmarkPct}% bookmarks`,
-    },
-    {
-      n: 9,
-      q: 'How do these behaviors differ across user segments?',
-      answer: `${prettify(Object.entries(data.segmentBreakdown).sort((a, b) => b[1] - a[1])[0]?.[0] || 'N/A')} is the largest segment. Different segments face different blockers — occasion shoppers struggle with styling, casual browsers face wishlist overwhelm.`,
-      verbatims: findVerbatims(['wedding', 'festival', 'office', 'college', 'trend']),
-      stat: `${Object.keys(data.segmentBreakdown).length} segments`,
-    },
-    {
-      n: 10,
-      q: 'What unmet needs emerge consistently across user conversations?',
-      answer: `The top unmet need is confidence — users need to know an item will fit, look good, and suit their occasion before buying. This spans sizing, styling, and social proof.`,
-      verbatims: findVerbatims(['wish', 'need', 'should', 'if only', 'help']),
-      stat: 'See Opportunities',
-    },
-  ]
-
-  return (
-    <div className="max-w-4xl space-y-6">
-      <div className="rounded-xl p-5" style={{ backgroundColor: C.card, border: `1px solid ${C.border}` }}>
-        <h2 className="font-bold mb-1" style={{ color: C.text }}>10 Research Questions — Answered</h2>
-        <p className="text-sm" style={{ color: C.textSec }}>Each answer is backed by real verbatim evidence from {data.overview.completed} analyzed reviews</p>
-      </div>
-
-      <div className="space-y-4">
-        {questions.map((q) => (
-          <div key={q.n} className="rounded-xl p-5" style={{ backgroundColor: C.card, border: `1px solid ${C.border}` }}>
-            <div className="flex items-start gap-3 mb-3">
-              <span className="w-8 h-8 rounded-lg flex items-center justify-center text-sm font-bold flex-shrink-0" style={{ backgroundColor: C.pink, color: '#fff' }}>{q.n}</span>
-              <div className="flex-1">
-                <h3 className="font-semibold text-sm mb-2" style={{ color: C.text }}>{q.q}</h3>
-                <p className="text-sm leading-relaxed" style={{ color: C.textSec }}>{q.answer}</p>
-              </div>
-              <span className="px-2 py-1 rounded-full text-[10px] font-medium flex-shrink-0" style={{ backgroundColor: C.pinkGlow, color: C.pink }}>{q.stat}</span>
-            </div>
-            {q.verbatims && q.verbatims.length > 0 && (
-              <div className="ml-11 space-y-1.5 mt-2">
-                {q.verbatims.slice(0, 2).map((v, j) => (
-                  <div key={j} className="text-xs rounded-lg p-2.5" style={{ backgroundColor: C.bg, border: `1px solid ${C.border}` }}>
-                    <p className="italic" style={{ color: C.textSec }}>"{v.reviewText.slice(0, 180)}{v.reviewText.length > 180 ? '...' : ''}"</p>
-                    <div className="flex items-center gap-1.5 mt-1">
-                      {v.sentiment && <span className="px-1.5 py-0.5 rounded-full text-[10px]" style={{ backgroundColor: (SENTIMENT_COLORS[v.sentiment] || C.textDim) + '20', color: SENTIMENT_COLORS[v.sentiment] || C.textDim }}>{v.sentiment}</span>}
-                      <span className="text-[10px]" style={{ color: C.textDim }}>{v.sourceLabel}</span>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-        ))}
-      </div>
-    </div>
-  )
-}
-
-// ============================================================================
-// VIEW 3: OPPORTUNITIES — ranked, quantified, compared
+// VIEW 4: OPPORTUNITIES — ranked, quantified, compared
 // ============================================================================
 function OpportunitiesView({ data }: { data: InsightsData | null }) {
   const [selected, setSelected] = useState<Opportunity | null>(null)
@@ -439,81 +646,42 @@ function OpportunitiesView({ data }: { data: InsightsData | null }) {
   }
 
   const compareOpps = compareSelection.map(b => data.opportunities.find(o => o.blockerType === b)).filter(Boolean) as Opportunity[]
-  const sentimentData = Object.entries(data.sentimentBreakdown).map(([name, value]) => ({ name: prettify(name), value, key: name }))
-  const sentimentTotal = data.overview.completed || 1
 
   return (
     <div className="max-w-5xl space-y-6">
       {/* Intro */}
-      <div className="rounded-xl p-5" style={{ backgroundColor: C.card, border: `1px solid ${C.border}`, borderLeft: `4px solid ${C.pink}` }}>
+      <div className="rounded-2xl p-5" style={{ backgroundColor: C.card, border: `1px solid ${C.border}`, borderLeft: `4px solid ${C.pink}`, boxShadow: '0 1px 3px rgba(0,0,0,0.04)' }}>
         <div className="flex items-start justify-between gap-3">
           <div>
-            <h2 className="font-bold mb-1" style={{ color: C.text }}>💡 Beyond Sentiment Analysis</h2>
+            <h2 className="font-bold mb-1" style={{ color: C.text }}>💡 Beyond Sentiment — Opportunity Ranking</h2>
             <p className="text-sm leading-relaxed" style={{ color: C.textSec }}>
-              We don't just measure sentiment. We <strong style={{ color: C.text }}>identify</strong> opportunity areas,
-              <strong style={{ color: C.text }}> quantify</strong> them with composite scores, and
-              <strong style={{ color: C.text }}> compare</strong> them on impact vs. solvability — without monetary incentives.
+              Each opportunity is scored on a composite of <strong style={{ color: C.text }}>frequency</strong>, <strong style={{ color: C.text }}>funnel specificity</strong>,
+              <strong style={{ color: C.text }}> cross-source corroboration</strong>, and <strong style={{ color: C.text }}>metric relevance</strong> — then compared on impact vs. solvability without monetary incentives.
             </p>
           </div>
           <button
             onClick={() => { setCompareMode(!compareMode); setCompareSelection([]) }}
             className="flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-medium transition flex-shrink-0"
-            style={{ backgroundColor: compareMode ? C.pink : C.bg, color: compareMode ? '#fff' : C.textSec, border: `1px solid ${compareMode ? C.pink : C.border}` }}
+            style={{ backgroundColor: compareMode ? C.pink : C.card, color: compareMode ? '#fff' : C.textSec, border: `1px solid ${compareMode ? C.pink : C.border}` }}
           >
             {compareMode ? '✕ Exit Compare' : '⚖ Compare'}
           </button>
         </div>
       </div>
 
-      {/* Sentiment Baseline */}
-      <div className="rounded-xl p-5" style={{ backgroundColor: C.card, border: `1px solid ${C.border}` }}>
-        <div className="flex items-center justify-between mb-3">
-          <div>
-            <h3 className="font-bold text-sm" style={{ color: C.text }}>Sentiment Baseline</h3>
-            <p className="text-xs" style={{ color: C.textDim }}>Standard sentiment analysis — useful, but not enough to prioritize</p>
-          </div>
-          <span className="px-2 py-1 rounded-full text-[10px] font-medium" style={{ backgroundColor: C.border, color: C.textSec }}>Baseline</span>
-        </div>
-        <div className="flex gap-3">
-          {sentimentData.map((s, i) => {
-            const pct = Math.round((s.value / sentimentTotal) * 100)
-            return (
-              <div key={i} className="flex-1 rounded-lg p-3" style={{ backgroundColor: C.bg, border: `1px solid ${C.border}` }}>
-                <div className="flex items-center gap-2 mb-1">
-                  <span className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: SENTIMENT_COLORS[s.key] || C.textDim }} />
-                  <span className="text-xs font-medium" style={{ color: C.textSec }}>{s.name}</span>
-                </div>
-                <div className="text-2xl font-bold" style={{ color: C.text }}>{s.value}</div>
-                <div className="text-xs" style={{ color: C.textDim }}>{pct}%</div>
-              </div>
-            )
-          })}
-        </div>
-        <div className="mt-3 pt-3 text-xs" style={{ borderTop: `1px solid ${C.border}`, color: C.textDim }}>
-          ↑ This tells us <em>how</em> users feel, but not <em>what to do about it</em>. That's where opportunity ranking comes in ↓
-        </div>
-      </div>
-
-      {/* Simple 2x2 Matrix (CSS-based, no chart library) */}
-      <div className="rounded-xl p-6" style={{ backgroundColor: C.card, border: `1px solid ${C.border}` }}>
-        <h3 className="font-bold mb-1" style={{ color: C.text }}>Impact × Solvability Matrix</h3>
-        <p className="text-sm mb-4" style={{ color: C.textDim }}>Top-right = pursue first (high impact, solvable without money)</p>
-        <div className="relative" style={{ height: '300px', backgroundColor: C.bg, border: `1px solid ${C.border}`, borderRadius: '12px' }}>
-          {/* Quadrant labels */}
-          <div className="absolute top-2 right-2 text-[10px] font-medium" style={{ color: C.pink }}>PURSUE →</div>
-          <div className="absolute top-2 left-2 text-[10px] font-medium" style={{ color: C.amber }}>← HARD BUT WORTHY</div>
-          <div className="absolute bottom-2 right-2 text-[10px] font-medium" style={{ color: C.emerald }}>QUICK WINS</div>
-          <div className="absolute bottom-2 left-2 text-[10px] font-medium" style={{ color: C.textDim }}>DEPRIORITIZE</div>
-
-          {/* Axis labels */}
+      {/* 2x2 Matrix (CSS-based) */}
+      <Card title="Impact × Solvability Matrix" subtitle="Top-right = pursue first (high impact, solvable without money)">
+        <div className="relative mt-3" style={{ height: '320px', backgroundColor: C.cardHover, border: `1px solid ${C.borderLight}`, borderRadius: '12px' }}>
+          <div className="absolute top-2 right-3 text-[10px] font-medium" style={{ color: C.pink }}>PURSUE →</div>
+          <div className="absolute top-2 left-3 text-[10px] font-medium" style={{ color: C.amber }}>← HARD BUT WORTHY</div>
+          <div className="absolute bottom-2 right-3 text-[10px] font-medium" style={{ color: C.emerald }}>QUICK WINS</div>
+          <div className="absolute bottom-2 left-3 text-[10px] font-medium" style={{ color: C.textDim }}>DEPRIORITIZE</div>
           <div className="absolute bottom-[-24px] left-1/2 -translate-x-1/2 text-[10px]" style={{ color: C.textDim }}>Solvability Without Money →</div>
-          <div className="absolute top-1/2 left-[-20px] -translate-y-1/2 -rotate-90 text-[10px]" style={{ color: C.textDim }}>Impact →</div>
 
-          {/* Opportunity dots */}
           {data.opportunities.map((opp, i) => {
-            const left = `${(opp.solvability / 10) * 90 + 5}%`
-            const top = `${100 - opp.impact}%`
-            const size = Math.max(30, Math.min(80, opp.reviewCount * 8))
+            const left = `${(opp.solvability / 10) * 85 + 8}%`
+            const top = `${95 - opp.impact}%`
+            const size = Math.max(32, Math.min(70, opp.reviewCount * 7))
             const inPursue = opp.solvability >= 5 && opp.impact >= 50
             const color = inPursue ? C.pink : opp.impact >= 50 ? C.amber : C.textDim
             return (
@@ -522,9 +690,10 @@ function OpportunitiesView({ data }: { data: InsightsData | null }) {
                 onClick={() => compareMode ? toggleCompare(opp.blockerType) : setSelected(opp)}
                 className="absolute rounded-full flex items-center justify-center text-[10px] font-bold cursor-pointer transition hover:scale-110"
                 style={{
-                  left, top, width: size, height: size, backgroundColor: color, opacity: 0.85,
+                  left, top, width: size, height: size, backgroundColor: color, opacity: 0.9,
                   transform: 'translate(-50%, -50%)',
-                  border: compareSelection.includes(opp.blockerType) ? '3px solid #fff' : 'none',
+                  border: compareSelection.includes(opp.blockerType) ? '3px solid #111827' : 'none',
+                  color: '#fff',
                 }}
                 title={`${opp.label}: ${opp.compositeScore}/100`}
               >
@@ -538,18 +707,18 @@ function OpportunitiesView({ data }: { data: InsightsData | null }) {
           <span className="flex items-center gap-1.5"><span className="w-3 h-3 rounded-full" style={{ backgroundColor: C.amber }} /> Hard but worthy</span>
           <span className="flex items-center gap-1.5"><span className="w-3 h-3 rounded-full" style={{ backgroundColor: C.textDim }} /> Deprioritize</span>
         </div>
-      </div>
+      </Card>
 
       {/* Ranked table */}
-      <div className="rounded-xl overflow-hidden" style={{ backgroundColor: C.card, border: `1px solid ${C.border}` }}>
-        <div className="p-5" style={{ borderBottom: `1px solid ${C.border}` }}>
+      <div className="rounded-2xl overflow-hidden" style={{ backgroundColor: C.card, border: `1px solid ${C.border}`, boxShadow: '0 1px 3px rgba(0,0,0,0.04)' }}>
+        <div className="p-5" style={{ borderBottom: `1px solid ${C.borderLight}` }}>
           <h3 className="font-bold" style={{ color: C.text }}>Ranked Opportunity Shortlist</h3>
           <p className="text-sm mt-0.5" style={{ color: C.textDim }}>{data.opportunities.length} opportunities · scored & ranked</p>
         </div>
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
             <thead>
-              <tr style={{ backgroundColor: C.bg }}>
+              <tr style={{ backgroundColor: C.cardHover }}>
                 {['#', 'Opportunity', 'Reviews', 'Funnel Spec.', 'Sources', 'Top Segment', 'Score', ''].map((h, i) => (
                   <th key={i} className="px-5 py-3 text-left font-semibold text-xs uppercase tracking-wider" style={{ color: C.textDim }}>{h}</th>
                 ))}
@@ -561,10 +730,10 @@ function OpportunitiesView({ data }: { data: InsightsData | null }) {
                   onClick={() => compareMode ? toggleCompare(opp.blockerType) : setSelected(opp)}
                   className="cursor-pointer transition"
                   style={{
-                    borderTop: `1px solid ${C.border}`,
+                    borderTop: `1px solid ${C.borderLight}`,
                     backgroundColor: compareMode
-                      ? (compareSelection.includes(opp.blockerType) ? C.pinkGlow : 'transparent')
-                      : (selected?.blockerType === opp.blockerType ? C.pinkGlow : 'transparent'),
+                      ? (compareSelection.includes(opp.blockerType) ? C.pinkLight : 'transparent')
+                      : (selected?.blockerType === opp.blockerType ? C.pinkLight : 'transparent'),
                   }}
                 >
                   <td className="px-5 py-4">
@@ -575,7 +744,7 @@ function OpportunitiesView({ data }: { data: InsightsData | null }) {
                       </span>
                     ) : (
                       <span className="inline-flex items-center justify-center w-7 h-7 rounded-full text-xs font-bold"
-                        style={{ backgroundColor: i === 0 ? C.pink : i < 3 ? C.pinkGlow : C.border, color: i === 0 ? '#fff' : i < 3 ? C.pink : C.textSec }}>
+                        style={{ backgroundColor: i === 0 ? C.pink : i < 3 ? C.pinkLight : C.borderLight, color: i === 0 ? '#fff' : i < 3 ? C.pink : C.textSec }}>
                         {i + 1}
                       </span>
                     )}
@@ -596,8 +765,8 @@ function OpportunitiesView({ data }: { data: InsightsData | null }) {
                   </td>
                   <td className="px-5 py-4">
                     <div className="flex items-center gap-2">
-                      <div className="w-16 h-1.5 rounded-full overflow-hidden" style={{ backgroundColor: C.border }}>
-                        <div className="h-full rounded-full" style={{ width: `${opp.compositeScore}%`, backgroundColor: i === 0 ? C.pink : i < 3 ? C.pinkDim : C.textDim }} />
+                      <div className="w-16 h-1.5 rounded-full overflow-hidden" style={{ backgroundColor: C.borderLight }}>
+                        <div className="h-full rounded-full" style={{ width: `${opp.compositeScore}%`, backgroundColor: i === 0 ? C.pink : i < 3 ? C.pink : C.textDim }} />
                       </div>
                       <span className="text-xs font-semibold" style={{ color: C.text }}>{opp.compositeScore}</span>
                     </div>
@@ -612,7 +781,7 @@ function OpportunitiesView({ data }: { data: InsightsData | null }) {
 
       {/* Compare panel */}
       {compareMode && compareOpps.length === 2 && (
-        <div className="rounded-xl p-6" style={{ backgroundColor: C.card, border: `1px solid ${C.pink}` }}>
+        <div className="rounded-2xl p-6" style={{ backgroundColor: C.card, border: `1px solid ${C.pink}`, boxShadow: '0 4px 12px rgba(255, 62, 108, 0.08)' }}>
           <h3 className="font-bold mb-4" style={{ color: C.text }}>⚖ Side-by-Side Comparison</h3>
           <div className="grid grid-cols-3 gap-4">
             <div className="space-y-3">
@@ -642,7 +811,7 @@ function OpportunitiesView({ data }: { data: InsightsData | null }) {
                     return (
                       <div key={j} className="py-2">
                         <div className="flex items-center gap-2">
-                          <div className="flex-1 h-1.5 rounded-full overflow-hidden" style={{ backgroundColor: C.border }}>
+                          <div className="flex-1 h-1.5 rounded-full overflow-hidden" style={{ backgroundColor: C.borderLight }}>
                             <div className="h-full rounded-full" style={{ width: `${pct}%`, backgroundColor: a.win ? C.pink : C.textDim }} />
                           </div>
                           <span className="text-xs font-semibold" style={{ color: a.win ? C.pink : C.textSec }}>{Math.round(a.val * 10) / 10}{a.suffix}</span>
@@ -659,14 +828,14 @@ function OpportunitiesView({ data }: { data: InsightsData | null }) {
 
       {/* Detail panel */}
       {selected && !compareMode && (
-        <div className="rounded-xl p-6" style={{ backgroundColor: C.card, border: `1px solid ${C.pink}` }}>
+        <div className="rounded-2xl p-6" style={{ backgroundColor: C.card, border: `1px solid ${C.pink}`, boxShadow: '0 4px 12px rgba(255, 62, 108, 0.08)' }}>
           <div className="flex items-start justify-between mb-4">
             <div>
               <div className="flex items-center gap-2 mb-1">
-                <span className="px-2 py-0.5 rounded-full text-xs font-semibold" style={{ backgroundColor: C.pinkGlow, color: C.pink }}>
+                <span className="px-2 py-0.5 rounded-full text-xs font-semibold" style={{ backgroundColor: C.pinkLight, color: C.pink }}>
                   Score: {selected.compositeScore}/100
                 </span>
-                <span className="px-2 py-0.5 rounded-full text-xs font-medium" style={{ backgroundColor: C.border, color: C.textSec }}>
+                <span className="px-2 py-0.5 rounded-full text-xs font-medium" style={{ backgroundColor: C.borderLight, color: C.textSec }}>
                   Solvability: {selected.solvability}/10
                 </span>
               </div>
@@ -686,10 +855,10 @@ function OpportunitiesView({ data }: { data: InsightsData | null }) {
             ].map((s, i) => {
               const pct = Math.round((s.value / s.max) * 100)
               return (
-                <div key={i} className="rounded-lg p-3 text-center" style={{ backgroundColor: C.bg, border: `1px solid ${C.border}` }}>
+                <div key={i} className="rounded-lg p-3 text-center" style={{ backgroundColor: C.cardHover, border: `1px solid ${C.borderLight}` }}>
                   <div className="text-xs mb-1" style={{ color: C.textDim }}>{s.label}</div>
                   <div className="text-lg font-bold" style={{ color: C.text }}>{Math.round(s.value * 10) / 10}<span className="text-xs" style={{ color: C.textDim }}>/{s.max}</span></div>
-                  <div className="w-full h-1.5 rounded-full overflow-hidden mt-2" style={{ backgroundColor: C.border }}>
+                  <div className="w-full h-1.5 rounded-full overflow-hidden mt-2" style={{ backgroundColor: C.borderLight }}>
                     <div className="h-full rounded-full" style={{ width: `${pct}%`, backgroundColor: C.pink }} />
                   </div>
                 </div>
@@ -700,7 +869,7 @@ function OpportunitiesView({ data }: { data: InsightsData | null }) {
             <h4 className="text-sm font-semibold mb-3" style={{ color: C.text }}>💬 Evidence ({selected.verbatims.length} verbatims)</h4>
             <div className="space-y-3">
               {selected.verbatims.map((v, i) => (
-                <div key={i} className="rounded-lg p-4" style={{ backgroundColor: C.bg, border: `1px solid ${C.border}` }}>
+                <div key={i} className="rounded-lg p-4" style={{ backgroundColor: C.cardHover, border: `1px solid ${C.borderLight}` }}>
                   <p className="text-sm italic" style={{ color: C.textSec }}>"{v.text}"</p>
                   <div className="flex items-center gap-2 mt-2 text-xs" style={{ color: C.textDim }}>
                     <span className="px-2 py-0.5 rounded-full" style={{ backgroundColor: C.card, border: `1px solid ${C.border}` }}>{v.sourceLabel}</span>
@@ -711,6 +880,32 @@ function OpportunitiesView({ data }: { data: InsightsData | null }) {
           </div>
         </div>
       )}
+    </div>
+  )
+}
+
+// ============================================================================
+// SHARED COMPONENTS
+// ============================================================================
+function Card({ title, subtitle, children }: { title: string; subtitle?: string; children: React.ReactNode }) {
+  return (
+    <div className="rounded-2xl p-5" style={{ backgroundColor: C.card, border: `1px solid ${C.border}`, boxShadow: '0 1px 3px rgba(0,0,0,0.04)' }}>
+      <h3 className="font-bold text-sm" style={{ color: C.text }}>{title}</h3>
+      {subtitle && <p className="text-xs mb-3" style={{ color: C.textDim }}>{subtitle}</p>}
+      <div>{children}</div>
+    </div>
+  )
+}
+
+function KpiCard({ label, value, sub, icon, color }: { label: string; value: any; sub: string; icon: string; color: string }) {
+  return (
+    <div className="rounded-2xl p-5" style={{ backgroundColor: C.card, border: `1px solid ${C.border}`, boxShadow: '0 1px 3px rgba(0,0,0,0.04)' }}>
+      <div className="flex items-center justify-between mb-3">
+        <div className="w-10 h-10 rounded-lg flex items-center justify-center text-lg" style={{ backgroundColor: color + '15' }}>{icon}</div>
+      </div>
+      <div className="text-2xl font-bold" style={{ color: C.text }}>{value}</div>
+      <div className="text-sm font-medium mt-0.5" style={{ color: C.textSec }}>{label}</div>
+      <div className="text-xs mt-1" style={{ color: C.textDim }}>{sub}</div>
     </div>
   )
 }
