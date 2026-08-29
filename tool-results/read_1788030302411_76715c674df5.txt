@@ -1,0 +1,1264 @@
+     1→"use client";
+     2→
+     3→/**
+     4→ * SourcesView — dashboard view for ReviewPulse.
+     5→ *
+     6→ * Two tabs:
+     7→ *   1. Automated Sources — quick presets, "Add source" modal with per-type
+     8→ *      config fields, source cards (run/pause/delete + collapsible run history),
+     9→ *      and a "Run All Enabled" action.
+    10→ *   2. Manual Upload — paste CSV/JSON, see insert/skip/error breakdown, kick
+    11→ *      off AI analysis, plus a CSV format guide and an in-session upload log.
+    12→ *
+    13→ * All data is fetched from the ReviewPulse API (`@/lib/api`). Enable/disable
+    14→ * and delete are optimistic (no PATCH/DELETE endpoint exposed in the API
+    15→ * client); a toast explains they are local-only for the demo.
+    16→ */
+    17→
+    18→import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
+    19→import {
+    20→  Database,
+    21→  Upload,
+    22→  Play,
+    23→  Pause,
+    24→  Trash2,
+    25→  Plus,
+    26→  FileText,
+    27→  FileJson,
+    28→  RefreshCw,
+    29→  CheckCircle2,
+    30→  AlertCircle,
+    31→  Clock,
+    32→  History,
+    33→  Zap,
+    34→  ChevronDown,
+    35→  ChevronRight,
+    36→  Sparkles,
+    37→} from "lucide-react";
+    38→
+    39→import {
+    40→  SectionHeader,
+    41→  ChartCard,
+    42→  LoadingBlock,
+    43→  EmptyState,
+    44→  SourceIcon,
+    45→} from "@/components/dashboard/shared";
+    46→import { Button } from "@/components/ui/button";
+    47→import { Card } from "@/components/ui/card";
+    48→import { Badge } from "@/components/ui/badge";
+    49→import { Input } from "@/components/ui/input";
+    50→import { Label } from "@/components/ui/label";
+    51→import { Textarea } from "@/components/ui/textarea";
+    52→import {
+    53→  Select,
+    54→  SelectContent,
+    55→  SelectItem,
+    56→  SelectTrigger,
+    57→  SelectValue,
+    58→} from "@/components/ui/select";
+    59→import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+    60→import {
+    61→  Dialog,
+    62→  DialogContent,
+    63→  DialogDescription,
+    64→  DialogFooter,
+    65→  DialogHeader,
+    66→  DialogTitle,
+    67→} from "@/components/ui/dialog";
+    68→import {
+    69→  Table,
+    70→  TableBody,
+    71→  TableCell,
+    72→  TableHead,
+    73→  TableHeader,
+    74→  TableRow,
+    75→} from "@/components/ui/table";
+    76→import { ScrollArea } from "@/components/ui/scroll-area";
+    77→import { useToast } from "@/hooks/use-toast";
+    78→import { useApp } from "@/store/app";
+    79→import { cn } from "@/lib/utils";
+    80→import { api, SOURCE_LABELS } from "@/lib/api";
+    81→import type { CollectorSource } from "@/lib/types";
+    82→
+    83→/* ============================================================= *
+    84→ * Static definitions
+    85→ * ============================================================= */
+    86→
+    87→type SourceTypeKey = "google_play" | "app_store" | "reddit" | "twitter";
+    88→
+    89→interface ConfigField {
+    90→  key: string;
+    91→  label: string;
+    92→  placeholder?: string;
+    93→  defaultValue: string;
+    94→}
+    95→
+    96→/** Per-source-type config fields rendered in the "Add source" modal. */
+    97→const SOURCE_FIELD_DEFS: Record<SourceTypeKey, ConfigField[]> = {
+    98→  google_play: [
+    99→    { key: "appId", label: "App ID", placeholder: "com.grofers.customerapp", defaultValue: "com.grofers.customerapp" },
+   100→    { key: "lang", label: "Language", placeholder: "en", defaultValue: "en" },
+   101→  ],
+   102→  app_store: [
+   103→    { key: "appId", label: "App ID", placeholder: "324684580", defaultValue: "324684580" },
+   104→    { key: "country", label: "Country", placeholder: "us", defaultValue: "us" },
+   105→  ],
+   106→  reddit: [
+   107→    { key: "subreddit", label: "Subreddit", placeholder: "blinkit", defaultValue: "blinkit" },
+   108→    { key: "sort", label: "Sort", placeholder: "new", defaultValue: "new" },
+   109→  ],
+   110→  twitter: [
+   111→    { key: "query", label: "Query", placeholder: "blinkit app", defaultValue: "blinkit app" },
+   112→    { key: "limit", label: "Limit", placeholder: "50", defaultValue: "50" },
+   113→  ],
+   114→};
+   115→
+   116→interface Preset {
+   117→  label: string;
+   118→  description: string;
+   119→  sourceType: SourceTypeKey;
+   120→  name: string;
+   121→  config: Record<string, string>;
+   122→}
+   123→
+   124→/** Quick preset cards shown at the top of the Automated Sources tab. */
+   125→const PRESETS: Preset[] = [
+   126→  {
+   127→    label: "blinkit · Google Play",
+   128→    description: "Pull newest reviews from the blinkit Android app on Google Play.",
+   129→    sourceType: "google_play",
+   130→    name: "blinkit — Google Play Reviews",
+   131→    config: { appId: "com.grofers.customerapp", lang: "en", sort: "newest" },
+   132→  },
+   133→  {
+   134→    label: "blinkit · App Store",
+   135→    description: "Pull newest reviews from the blinkit iOS app on the App Store.",
+   136→    sourceType: "app_store",
+   137→    name: "blinkit — App Store Reviews",
+   138→    config: { appId: "324684580", country: "us" },
+   139→  },
+   140→  {
+   141→    label: "r/blinkit · Reddit",
+   142→    description: "Crawl newest posts and top comments from the r/blinkit subreddit.",
+   143→    sourceType: "reddit",
+   144→    name: "r/blinkit — Reddit Posts",
+   145→    config: { subreddit: "blinkit", sort: "new" },
+   146→  },
+   147→];
+   148→
+   149→const DEFAULT_SCHEDULE = "0 9 * * *";
+   150→
+   151→/** 6-row sample CSV that successfully ingests via /api/ingest. */
+   152→const SAMPLE_CSV = `text,rating,source,author,title,source_review_id
+   153→"blinkit keeps removing items from my cart during checkout — please stop doing this!",2,google_play,jane_doe42,Cart keeps deleting items,gp_demo_1001
+   154→"The new UI is so confusing — I can't find my order history anymore. Bring back the old layout!",1,app_store,grocery_lover_88,Bring back the old order history UI,as_demo_2002
+   155→"I love the smart cart recommendations — finally discovered 3 new local brands this week!",5,reddit,u/groceryfanatic,,rd_demo_3003
+   156→"Crashes every time I try to complete payment on checkout. Used to work fine last month.",1,google_play,mike_runner,Checkout crashes on payment,gp_demo_1004
+   157→"Can we get a way to filter search results by dietary preferences? That would be amazing.",4,app_store,health_junkie,Dietary preferences search filter,as_demo_2005
+   158→"Why does blinkit Wrapped show wrong stats this year? My top grocery category is wrong.",2,twitter,@wrappedconfused,,tw_demo_4006`;
+   159→
+   160→/* ============================================================= *
+   161→ * Helpers
+   162→ * ============================================================= */
+   163→
+   164→function relativeTime(iso: string | null): string {
+   165→  if (!iso) return "never";
+   166→  const then = new Date(iso).getTime();
+   167→  if (Number.isNaN(then)) return "never";
+   168→  const diff = Date.now() - then;
+   169→  const sec = Math.floor(diff / 1000);
+   170→  if (sec < 0) return "just now";
+   171→  if (sec < 60) return `${sec}s ago`;
+   172→  const min = Math.floor(sec / 60);
+   173→  if (min < 60) return `${min}m ago`;
+   174→  const hr = Math.floor(min / 60);
+   175→  if (hr < 24) return `${hr}h ago`;
+   176→  const day = Math.floor(hr / 24);
+   177→  if (day < 30) return `${day}d ago`;
+   178→  const mo = Math.floor(day / 30);
+   179→  if (mo < 12) return `${mo}mo ago`;
+   180→  return `${Math.floor(mo / 12)}y ago`;
+   181→}
+   182→
+   183→interface StatusStyle {
+   184→  dot: string;
+   185→  label: string;
+   186→  className: string;
+   187→}
+   188→
+   189→function statusStyle(status: string | null | undefined): StatusStyle {
+   190→  switch (status) {
+   191→    case "success":
+   192→      return { dot: "bg-emerald-400", label: "Success", className: "rp-bg-positive" };
+   193→    case "partial":
+   194→      return { dot: "bg-amber-400", label: "Partial", className: "rp-bg-mixed" };
+   195→    case "failed":
+   196→      return { dot: "bg-red-400", label: "Failed", className: "rp-bg-negative" };
+   197→    default:
+   198→      return { dot: "bg-muted-foreground/50", label: "Never run", className: "bg-secondary/60 text-muted-foreground" };
+   199→  }
+   200→}
+   201→
+   202→function formatDuration(ms: number): string {
+   203→  if (!ms || ms < 1) return "—";
+   204→  if (ms < 1000) return `${ms}ms`;
+   205→  return `${(ms / 1000).toFixed(1)}s`;
+   206→}
+   207→
+   208→/* ============================================================= *
+   209→ * Main view
+   210→ * ============================================================= */
+   211→
+   212→export function SourcesView() {
+   213→  const { toast } = useToast();
+   214→  const activeProjectId = useApp((s) => s.activeProjectId);
+   215→  const [sources, setSources] = useState<CollectorSource[]>([]);
+   216→  const [loading, setLoading] = useState(true);
+   217→  const [addOpen, setAddOpen] = useState(false);
+   218→  const [preset, setPreset] = useState<Preset | null>(null);
+   219→  const [runningAll, setRunningAll] = useState(false);
+   220→  const [runningId, setRunningId] = useState<string | null>(null);
+   221→  const [expandedId, setExpandedId] = useState<string | null>(null);
+   222→  const [pulling, setPulling] = useState(false);
+   223→
+   224→  const refresh = useCallback(async () => {
+   225→    try {
+   226→      const data = await api.sources(activeProjectId);
+   227→      setSources(data.sources);
+   228→    } catch (e) {
+   229→      toast({
+   230→        title: "Failed to load sources",
+   231→        variant: "destructive",
+   232→        description: e instanceof Error ? e.message : "",
+   233→      });
+   234→    } finally {
+   235→      setLoading(false);
+   236→    }
+   237→  }, [toast, activeProjectId]);
+   238→
+   239→  useEffect(() => {
+   240→    setLoading(true);
+   241→    refresh();
+   242→  }, [refresh, activeProjectId]);
+   243→
+   244→  useEffect(() => {
+   245→    const handler = () => {
+   246→      refresh();
+   247→    };
+   248→    window.addEventListener("rp-refresh", handler);
+   249→    return () => {
+   250→      window.removeEventListener("rp-refresh", handler);
+   251→    };
+   252→  }, [refresh, activeProjectId]);
+   253→
+   254→  const enabledCount = sources.filter((s) => s.enabled).length;
+   255→  const totalCollected = sources.reduce((acc, s) => acc + s.totalCollected, 0);
+   256→
+   257→  const lastActivity = useMemo(() => {
+   258→    const ts = sources
+   259→      .filter((s) => s.lastRunAt)
+   260→      .map((s) => new Date(s.lastRunAt as string).getTime())
+   261→      .sort((a, b) => b - a)[0];
+   262→    return ts ? relativeTime(new Date(ts).toISOString()) : "never";
+   263→  }, [sources]);
+   264→
+   265→  /* ---- modal openers ---- */
+   266→  const openAddBlank = () => {
+   267→    setPreset(null);
+   268→    setAddOpen(true);
+   269→  };
+   270→
+   271→  const openAddPreset = (p: Preset) => {
+   272→    setPreset(p);
+   273→    setAddOpen(true);
+   274→  };
+   275→
+   276→  /* ---- per-source actions ---- */
+   277→  const runOne = async (source: CollectorSource) => {
+   278→    setRunningId(source.id);
+   279→    try {
+   280→      const r = await api.collect(source.id, activeProjectId);
+   281→      const res = r.results?.[0];
+   282→      if (res?.error) {
+   283→        toast({
+   284→          title: `Run failed · ${source.name}`,
+   285→          variant: "destructive",
+   286→          description: res.error,
+   287→        });
+   288→      } else if (res) {
+   289→        toast({
+   290→          title: `Run complete · ${source.name}`,
+   291→          description: `Fetched ${res.fetched ?? 0} · ${res.new ?? 0} new · ${res.duplicate ?? 0} duplicate.`,
+   292→        });
+   293→      }
+   294→      await refresh();
+   295→    } catch (e) {
+   296→      toast({
+   297→        title: `Run failed · ${source.name}`,
+   298→        variant: "destructive",
+   299→        description: e instanceof Error ? e.message : "",
+   300→      });
+   301→    } finally {
+   302→      setRunningId(null);
+   303→    }
+   304→  };
+   305→
+   306→  const runAll = async () => {
+   307→    setRunningAll(true);
+   308→    try {
+   309→      const r = await api.collect(undefined, activeProjectId);
+   310→      const fetched = r.results.reduce((a, x) => a + (x.fetched ?? 0), 0);
+   311→      const newCount = r.results.reduce((a, x) => a + (x.new ?? 0), 0);
+   312→      const dup = r.results.reduce((a, x) => a + (x.duplicate ?? 0), 0);
+   313→      const errorCount = r.results.filter((x) => x.error).length;
+   314→      if (errorCount > 0) {
+   315→        toast({
+   316→          title: `Run complete · ${errorCount} error${errorCount > 1 ? "s" : ""}`,
+   317→          description: `${newCount} new / ${fetched} fetched / ${dup} duplicate. ${errorCount} source(s) failed.`,
+   318→          variant: "destructive",
+   319→        });
+   320→      } else {
+   321→        const totalNew = r.totalNew ?? 0;
+   322→        const analyzed = r.analysis?.processed ?? 0;
+   323→        toast({
+   324→          title: "Pull Complete",
+   325→          description: `Pulled ${totalNew} new reviews and analyzed ${analyzed}. Dashboard updated.`,
+   326→        });
+   327→        window.dispatchEvent(new Event("rp-refresh"));
+   328→      }
+   329→      await refresh();
+   330→    } catch (e) {
+   331→      toast({
+   332→        title: "Run all failed",
+   333→        variant: "destructive",
+   334→        description: e instanceof Error ? e.message : "",
+   335→      });
+   336→    } finally {
+   337→      setRunningAll(false);
+   338→    }
+   339→  };
+   340→
+   341→  const handlePullNewReviews = async () => {
+   342→    setPulling(true);
+   343→    try {
+   344→      const r = await api.collect(undefined, activeProjectId);
+   345→      const totalNew = r.totalNew ?? 0;
+   346→      const analyzed = r.analysis?.processed ?? 0;
+   347→      toast({
+   348→        title: "Pull Complete",
+   349→        description: `Pulled ${totalNew} new reviews and analyzed ${analyzed}. Dashboard updated.`,
+   350→      });
+   351→      window.dispatchEvent(new Event("rp-refresh"));
+   352→      await refresh();
+   353→    } catch (e) {
+   354→      toast({
+   355→        title: "Failed to pull reviews",
+   356→        variant: "destructive",
+   357→        description: e instanceof Error ? e.message : "An unexpected error occurred",
+   358→      });
+   359→    } finally {
+   360→      setPulling(false);
+   361→    }
+   362→  };
+   363→
+   364→  // Pause/enable and delete are optimistic — the API client does not expose
+   365→  // PATCH/DELETE endpoints, so these are local UI state for the demo.
+   366→  const toggleEnabled = (source: CollectorSource) => {
+   367→    setSources((prev) =>
+   368→      prev.map((s) => (s.id === source.id ? { ...s, enabled: !s.enabled } : s)),
+   369→    );
+   370→    toast({
+   371→      title: source.enabled ? `Paused · ${source.name}` : `Enabled · ${source.name}`,
+   372→      description: source.enabled
+   373→        ? "Collector paused. It will be skipped by 'Run All Enabled' and the daily schedule."
+   374→        : "Collector enabled. It will be picked up by the daily schedule.",
+   375→    });
+   376→  };
+   377→
+   378→  const deleteSource = (source: CollectorSource) => {
+   379→    setSources((prev) => prev.filter((s) => s.id !== source.id));
+   380→    toast({
+   381→      title: `Deleted · ${source.name}`,
+   382→      description: "Collector removed from this project (demo: local-only).",
+   383→    });
+   384→  };
+   385→
+   386→  return (
+   387→    <div className="space-y-6">
+   388→      <SectionHeader
+   389→        title="Sources"
+   390→        description="Connect automated collectors or upload reviews manually. Collected reviews are deduplicated and queued for AI analysis."
+   391→      />
+   392→
+   393→      <Tabs defaultValue="auto">
+   394→        <TabsList className="bg-card">
+   395→          <TabsTrigger value="auto" className="gap-1.5">
+   396→            <Database className="h-3.5 w-3.5" /> Automated Sources
+   397→          </TabsTrigger>
+   398→          <TabsTrigger value="manual" className="gap-1.5">
+   399→            <Upload className="h-3.5 w-3.5" /> Manual Upload
+   400→          </TabsTrigger>
+   401→        </TabsList>
+   402→
+   403→        {/* ==================== TAB 1: Automated ==================== */}
+   404→        <TabsContent value="auto" className="mt-4 space-y-6">
+   405→          {/* Prominent Pull Reviews Banner */}
+   406→          <div className="relative overflow-hidden rounded-xl border border-primary/20 bg-gradient-to-r from-primary/10 via-primary/5 to-transparent p-5">
+   407→            <div className="absolute right-0 top-0 -mr-6 -mt-6 h-24 w-24 rounded-full bg-primary/10 blur-2xl" />
+   408→            <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+   409→              <div className="space-y-1">
+   410→                <div className="flex items-center gap-2">
+   411→                  <Sparkles className="h-4 w-4 text-primary animate-pulse" />
+   412→                  <h4 className="font-heading text-sm font-semibold text-foreground">Sync review feeds</h4>
+   413→                </div>
+   414→                <p className="text-xs text-muted-foreground max-w-xl">
+   415→                  Pull latest reviews from Google Play, App Store, and Reddit, and automatically process them with Hugging Face AI.
+   416→                </p>
+   417→              </div>
+   418→              <Button
+   419→                onClick={handlePullNewReviews}
+   420→                disabled={pulling}
+   421→                className="relative overflow-hidden bg-primary hover:bg-primary/90 text-white gap-2 font-medium shadow-md shadow-primary/25 shrink-0 self-start sm:self-center"
+   422→              >
+   423→                {pulling ? (
+   424→                  <>
+   425→                    <RefreshCw className="h-4 w-4 animate-spin" />
+   426→                    <span>Pulling & Analyzing…</span>
+   427→                  </>
+   428→                ) : (
+   429→                  <>
+   430→                    <RefreshCw className="h-4 w-4" />
+   431→                    <span>Pull New Reviews Now</span>
+   432→                  </>
+   433→                )}
+   434→              </Button>
+   435→            </div>
+   436→          </div>
+   437→
+   438→          {/* summary strip */}
+   439→          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+   440→            <SummaryTile label="Collectors" value={sources.length} icon={<Database className="h-3.5 w-3.5" />} />
+   441→            <SummaryTile label="Enabled" value={enabledCount} accent="green" icon={<Play className="h-3.5 w-3.5" />} />
+   442→            <SummaryTile label="Total collected" value={totalCollected} accent="blue" icon={<Zap className="h-3.5 w-3.5" />} />
+   443→            <SummaryTile label="Last activity" value={lastActivity} accent="amber" icon={<Clock className="h-3.5 w-3.5" />} />
+   444→          </div>
+   445→
+   446→          {/* preset cards row */}
+   447→          <div>
+   448→            <div className="mb-2 flex items-center justify-between">
+   449→              <h3 className="font-heading text-sm font-semibold text-foreground">Quick presets</h3>
+   450→              <p className="text-xs text-muted-foreground">One-click setup for blinkit collectors.</p>
+   451→            </div>
+   452→            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+   453→              {PRESETS.map((p) => (
+   454→                <button key={p.label} type="button" onClick={() => openAddPreset(p)} className="group text-left">
+   455→                  <Card className="rp-card-hover h-full border-border/60 bg-card p-4 transition hover:border-[var(--rp-medium)]/70">
+   456→                    <div className="flex items-center gap-2.5">
+   457→                      <span className="rp-bg-medium inline-flex h-9 w-9 items-center justify-center rounded-lg text-foreground">
+   458→                        <SourceIcon source={p.sourceType} className="h-4 w-4" />
+   459→                      </span>
+   460→                      <div className="min-w-0">
+   461→                        <p className="truncate text-sm font-medium text-foreground">{p.label}</p>
+   462→                        <p className="text-[11px] text-muted-foreground">{SOURCE_LABELS[p.sourceType]}</p>
+   463→                      </div>
+   464→                      <Plus className="ml-auto h-4 w-4 text-muted-foreground transition group-hover:text-foreground" />
+   465→                    </div>
+   466→                    <p className="mt-3 line-clamp-2 text-xs text-muted-foreground">{p.description}</p>
+   467→                  </Card>
+   468→                </button>
+   469→              ))}
+   470→            </div>
+   471→          </div>
+   472→
+   473→          {/* actions bar */}
+   474→          <div className="flex flex-wrap items-center justify-between gap-3">
+   475→            <div>
+   476→              <h3 className="font-heading text-sm font-semibold text-foreground">Configured sources</h3>
+   477→              <p className="text-xs text-muted-foreground">
+   478→                {enabledCount} of {sources.length} enabled · runs daily on schedule.
+   479→              </p>
+   480→            </div>
+   481→            <div className="flex gap-2">
+   482→              <Button variant="outline" size="sm" className="gap-1.5" onClick={runAll} disabled={runningAll || enabledCount === 0}>
+   483→                <RefreshCw className={cn("h-3.5 w-3.5", runningAll && "animate-spin")} />
+   484→                {runningAll ? "Running…" : "Run All Enabled"}
+   485→              </Button>
+   486→              <Button size="sm" className="gap-1.5" onClick={openAddBlank}>
+   487→                <Plus className="h-3.5 w-3.5" /> Add Source
+   488→              </Button>
+   489→            </div>
+   490→          </div>
+   491→
+   492→          {/* sources grid */}
+   493→          {loading ? (
+   494→            <LoadingBlock label="Loading sources…" />
+   495→          ) : sources.length === 0 ? (
+   496→            <EmptyState
+   497→              icon={<Database className="h-8 w-8" />}
+   498→              title="No collector sources yet"
+   499→              description="Add one manually or pick a preset above to start pulling in fresh reviews."
+   500→              action={
+   501→                <Button size="sm" className="gap-1.5" onClick={openAddBlank}>
+   502→                  <Plus className="h-3.5 w-3.5" /> Add your first source
+   503→                </Button>
+   504→              }
+   505→            />
+   506→          ) : (
+   507→            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+   508→              {sources.map((s) => (
+   509→                <SourceCard
+   510→                  key={s.id}
+   511→                  source={s}
+   512→                  running={runningId === s.id}
+   513→                  expanded={expandedId === s.id}
+   514→                  onToggleExpand={() => setExpandedId((id) => (id === s.id ? null : s.id))}
+   515→                  onRun={() => runOne(s)}
+   516→                  onToggleEnabled={() => toggleEnabled(s)}
+   517→                  onDelete={() => deleteSource(s)}
+   518→                />
+   519→              ))}
+   520→            </div>
+   521→          )}
+   522→        </TabsContent>
+   523→
+   524→        {/* ==================== TAB 2: Manual Upload ==================== */}
+   525→        <TabsContent value="manual" className="mt-4 space-y-6">
+   526→          <ManualUpload />
+   527→        </TabsContent>
+   528→      </Tabs>
+   529→
+   530→      {/* add source modal */}
+   531→      <AddSourceDialog
+   532→        open={addOpen}
+   533→        preset={preset}
+   534→        onOpenChange={setAddOpen}
+   535→        onCreated={() => {
+   536→          setAddOpen(false);
+   537→          refresh();
+   538→        }}
+   539→      />
+   540→    </div>
+   541→  );
+   542→}
+   543→
+   544→/* ============================================================= *
+   545→ * Sub-components
+   546→ * ============================================================= */
+   547→
+   548→function SummaryTile({
+   549→  label,
+   550→  value,
+   551→  icon,
+   552→  accent = "blue",
+   553→}: {
+   554→  label: string;
+   555→  value: ReactNode;
+   556→  icon?: ReactNode;
+   557→  accent?: "blue" | "green" | "amber";
+   558→}) {
+   559→  const cls = accent === "green" ? "rp-bg-positive" : accent === "amber" ? "rp-bg-mixed" : "rp-bg-medium";
+   560→  return (
+   561→    <Card className="border-border/60 bg-card p-3">
+   562→      <div className="flex items-center gap-2">
+   563→        <span className={cn("inline-flex h-7 w-7 items-center justify-center rounded-md", cls)}>{icon}</span>
+   564→        <span className="text-[10px] font-medium uppercase tracking-wider text-muted-foreground">{label}</span>
+   565→      </div>
+   566→      <p className="mt-2 font-heading text-lg font-semibold capitalize text-foreground">{value}</p>
+   567→    </Card>
+   568→  );
+   569→}
+   570→
+   571→function SourceCard({
+   572→  source,
+   573→  running,
+   574→  expanded,
+   575→  onToggleExpand,
+   576→  onRun,
+   577→  onToggleEnabled,
+   578→  onDelete,
+   579→}: {
+   580→  source: CollectorSource;
+   581→  running: boolean;
+   582→  expanded: boolean;
+   583→  onToggleExpand: () => void;
+   584→  onRun: () => void;
+   585→  onToggleEnabled: () => void;
+   586→  onDelete: () => void;
+   587→}) {
+   588→  const st = statusStyle(source.lastRunStatus);
+   589→  const lastLog = source.recentLogs?.[0] ?? null;
+   590→  const logs = source.recentLogs ?? [];
+   591→
+   592→  return (
+   593→    <Card className="flex flex-col border-border/60 bg-card p-5">
+   594→      {/* header */}
+   595→      <div className="flex items-start gap-3">
+   596→        <span className="rp-bg-medium inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-foreground">
+   597→          <SourceIcon source={source.sourceType} className="h-4 w-4" />
+   598→        </span>
+   599→        <div className="min-w-0 flex-1">
+   600→          <p className="truncate font-heading text-sm font-semibold text-foreground">{source.name}</p>
+   601→          <div className="mt-1 flex flex-wrap items-center gap-1.5">
+   602→            <Badge variant="outline" className="border-border/70 bg-secondary/40 text-[10px] font-medium text-foreground/80">
+   603→              {SOURCE_LABELS[source.sourceType] ?? source.sourceType}
+   604→            </Badge>
+   605→            <span
+   606→              className={cn(
+   607→                "inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[10px] font-medium",
+   608→                source.enabled ? "rp-bg-positive" : "bg-secondary/60 text-muted-foreground",
+   609→              )}
+   610→            >
+   611→              <span
+   612→                className={cn(
+   613→                  "h-1.5 w-1.5 rounded-full",
+   614→                  source.enabled ? "bg-emerald-400" : "bg-muted-foreground/60",
+   615→                )}
+   616→              />
+   617→              {source.enabled ? "Enabled" : "Paused"}
+   618→            </span>
+   619→          </div>
+   620→        </div>
+   621→      </div>
+   622→
+   623→      {/* last run panel */}
+   624→      <div className="mt-4 space-y-2 rounded-lg border border-border/50 bg-secondary/20 p-3">
+   625→        <div className="flex items-center justify-between text-xs">
+   626→          <span className="text-muted-foreground">Last run</span>
+   627→          <span className="text-foreground/80">{relativeTime(source.lastRunAt)}</span>
+   628→        </div>
+   629→        <div className="flex flex-wrap items-center gap-1.5">
+   630→          <span
+   631→            className={cn(
+   632→              "inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[10px] font-semibold uppercase",
+   633→              st.className,
+   634→            )}
+   635→          >
+   636→            <span className={cn("h-1.5 w-1.5 rounded-full", st.dot)} />
+   637→            {st.label}
+   638→          </span>
+   639→          {lastLog ? (
+   640→            <span className="text-[11px] text-muted-foreground">
+   641→              {lastLog.reviewsNew} new / {lastLog.reviewsFetched} fetched · {lastLog.reviewsDuplicate} dup
+   642→            </span>
+   643→          ) : (
+   644→            <span className="text-[11px] text-muted-foreground">No runs yet</span>
+   645→          )}
+   646→        </div>
+   647→        {source.errorMessage ? (
+   648→          <p className="text-[11px] text-red-400/90">{source.errorMessage}</p>
+   649→        ) : null}
+   650→      </div>
+   651→
+   652→      {/* meta grid */}
+   653→      <div className="mt-3 grid grid-cols-2 gap-3 text-xs">
+   654→        <div>
+   655→          <p className="text-muted-foreground">Total collected</p>
+   656→          <p className="font-heading text-base font-semibold text-foreground">{source.totalCollected}</p>
+   657→        </div>
+   658→        <div>
+   659→          <p className="text-muted-foreground">Schedule</p>
+   660→          <p className="font-mono text-[11px] text-foreground/90">{source.schedule}</p>
+   661→        </div>
+   662→      </div>
+   663→
+   664→      {/* actions */}
+   665→      <div className="mt-4 flex flex-wrap items-center gap-2">
+   666→        <Button size="sm" variant="default" className="gap-1.5" onClick={onRun} disabled={running}>
+   667→          <Play className={cn("h-3.5 w-3.5", running && "animate-pulse")} />
+   668→          {running ? "Running…" : "Run Now"}
+   669→        </Button>
+   670→        <Button size="sm" variant="outline" className="gap-1.5" onClick={onToggleEnabled}>
+   671→          {source.enabled ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}
+   672→          {source.enabled ? "Pause" : "Enable"}
+   673→        </Button>
+   674→        <Button
+   675→          size="sm"
+   676→          variant="ghost"
+   677→          className="ml-auto gap-1.5 text-muted-foreground hover:text-red-400"
+   678→          onClick={onDelete}
+   679→        >
+   680→          <Trash2 className="h-3.5 w-3.5" /> Delete
+   681→        </Button>
+   682→      </div>
+   683→
+   684→      {/* recent runs (collapsible) */}
+   685→      {logs.length > 0 ? (
+   686→        <div className="mt-3 border-t border-border/50 pt-3">
+   687→          <button
+   688→            type="button"
+   689→            onClick={onToggleExpand}
+   690→            className="flex w-full items-center gap-1.5 text-xs font-medium text-muted-foreground transition hover:text-foreground"
+   691→          >
+   692→            {expanded ? <ChevronDown className="h-3.5 w-3.5" /> : <ChevronRight className="h-3.5 w-3.5" />}
+   693→            <History className="h-3.5 w-3.5" /> Recent runs ({logs.length})
+   694→          </button>
+   695→          {expanded ? (
+   696→            <div className="mt-2">
+   697→              <Table>
+   698→                <TableHeader>
+   699→                  <TableRow className="border-border/40 hover:bg-transparent">
+   700→                    <TableHead className="h-7 text-[10px] uppercase text-muted-foreground">Status</TableHead>
+   701→                    <TableHead className="h-7 text-[10px] uppercase text-muted-foreground">Fetched</TableHead>
+   702→                    <TableHead className="h-7 text-[10px] uppercase text-muted-foreground">New</TableHead>
+   703→                    <TableHead className="h-7 text-[10px] uppercase text-muted-foreground">Dup</TableHead>
+   704→                    <TableHead className="h-7 text-[10px] uppercase text-muted-foreground">Time</TableHead>
+   705→                    <TableHead className="h-7 text-[10px] uppercase text-muted-foreground">When</TableHead>
+   706→                  </TableRow>
+   707→                </TableHeader>
+   708→                <TableBody>
+   709→                  {logs.map((log) => {
+   710→                    const ls = statusStyle(log.status);
+   711→                    return (
+   712→                      <TableRow key={log.id} className="border-border/30">
+   713→                        <TableCell>
+   714→                          <span
+   715→                            className={cn(
+   716→                              "inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[10px] font-semibold uppercase",
+   717→                              ls.className,
+   718→                            )}
+   719→                          >
+   720→                            {ls.label}
+   721→                          </span>
+   722→                        </TableCell>
+   723→                        <TableCell className="text-xs">{log.reviewsFetched}</TableCell>
+   724→                        <TableCell className="text-xs text-emerald-400">{log.reviewsNew}</TableCell>
+   725→                        <TableCell className="text-xs text-muted-foreground">{log.reviewsDuplicate}</TableCell>
+   726→                        <TableCell className="text-xs text-muted-foreground">{formatDuration(log.durationMs)}</TableCell>
+   727→                        <TableCell className="text-xs text-muted-foreground">{relativeTime(log.startedAt)}</TableCell>
+   728→                      </TableRow>
+   729→                    );
+   730→                  })}
+   731→                </TableBody>
+   732→              </Table>
+   733→            </div>
+   734→          ) : null}
+   735→        </div>
+   736→      ) : null}
+   737→    </Card>
+   738→  );
+   739→}
+   740→
+   741→/* ----------------------- Add source dialog ----------------------- */
+   742→
+   743→function AddSourceDialog({
+   744→  open,
+   745→  preset,
+   746→  onOpenChange,
+   747→  onCreated,
+   748→}: {
+   749→  open: boolean;
+   750→  preset: Preset | null;
+   751→  onOpenChange: (o: boolean) => void;
+   752→  onCreated: () => void;
+   753→}) {
+   754→  const { toast } = useToast();
+   755→  const activeProjectId = useApp((s) => s.activeProjectId);
+   756→  const [sourceType, setSourceType] = useState<SourceTypeKey>("google_play");
+   757→  const [name, setName] = useState("");
+   758→  const [config, setConfig] = useState<Record<string, string>>({});
+   759→  const [schedule, setSchedule] = useState(DEFAULT_SCHEDULE);
+   760→  const [creating, setCreating] = useState(false);
+   761→
+   762→  // When the dialog opens, hydrate from preset (or reset to blank defaults).
+   763→  useEffect(() => {
+   764→    if (!open) return;
+   765→    if (preset) {
+   766→      setSourceType(preset.sourceType);
+   767→      setName(preset.name);
+   768→      setConfig({ ...preset.config });
+   769→      setSchedule(DEFAULT_SCHEDULE);
+   770→    } else {
+   771→      setSourceType("google_play");
+   772→      setName("");
+   773→      setConfig(buildDefaults("google_play"));
+   774→      setSchedule(DEFAULT_SCHEDULE);
+   775→    }
+   776→  }, [open, preset]);
+   777→
+   778→  // When the source type changes (and no preset is active), re-seed config
+   779→  // defaults for the newly-chosen type.
+   780→  useEffect(() => {
+   781→    if (!open || preset) return;
+   782→    setConfig(buildDefaults(sourceType));
+   783→  }, [sourceType, open]);
+   784→
+   785→  const fields = SOURCE_FIELD_DEFS[sourceType];
+   786→
+   787→  const create = async () => {
+   788→    if (!name.trim()) {
+   789→      toast({ title: "Name required", variant: "destructive", description: "Give this collector a name." });
+   790→      return;
+   791→    }
+   792→    setCreating(true);
+   793→    try {
+   794→      await api.createSource({
+   795→        sourceType,
+   796→        name: name.trim(),
+   797→        config,
+   798→        schedule: schedule.trim() || DEFAULT_SCHEDULE,
+   799→      }, activeProjectId);
+   800→      toast({
+   801→        title: "Source created",
+   802→        description: `${name.trim()} is now collecting reviews.`,
+   803→      });
+   804→      onCreated();
+   805→    } catch (e) {
+   806→      toast({
+   807→        title: "Failed to create source",
+   808→        variant: "destructive",
+   809→        description: e instanceof Error ? e.message : "",
+   810→      });
+   811→    } finally {
+   812→      setCreating(false);
+   813→    }
+   814→  };
+   815→
+   816→  return (
+   817→    <Dialog open={open} onOpenChange={onOpenChange}>
+   818→      <DialogContent className="max-w-lg border-border/60 bg-popover">
+   819→        <DialogHeader>
+   820→          <DialogTitle>{preset ? "Add preset collector" : "Add collector source"}</DialogTitle>
+   821→          <DialogDescription>
+   822→            Configure a new automated collector. Reviews are deduplicated by <code className="font-mono text-[11px]">source_review_id</code>.
+   823→          </DialogDescription>
+   824→        </DialogHeader>
+   825→
+   826→        <div className="space-y-4 py-2">
+   827→          {/* source type */}
+   828→          <div className="space-y-1.5">
+   829→            <Label>Source type</Label>
+   830→            <Select value={sourceType} onValueChange={(v) => setSourceType(v as SourceTypeKey)}>
+   831→              <SelectTrigger className="w-full">
+   832→                <SelectValue placeholder="Pick a source" />
+   833→              </SelectTrigger>
+   834→              <SelectContent>
+   835→                <SelectItem value="google_play">Google Play</SelectItem>
+   836→                <SelectItem value="app_store">App Store</SelectItem>
+   837→                <SelectItem value="reddit">Reddit</SelectItem>
+   838→                <SelectItem value="twitter">Twitter / X</SelectItem>
+   839→              </SelectContent>
+   840→            </Select>
+   841→          </div>
+   842→
+   843→          {/* name */}
+   844→          <div className="space-y-1.5">
+   845→            <Label>Name</Label>
+   846→            <Input
+   847→              value={name}
+   848→              onChange={(e) => setName(e.target.value)}
+   849→              placeholder="e.g. blinkit — Google Play Reviews"
+   850→            />
+   851→          </div>
+   852→
+   853→          {/* dynamic config fields */}
+   854→          <div className="grid grid-cols-2 gap-3">
+   855→            {fields.map((f) => (
+   856→              <div key={f.key} className="space-y-1.5">
+   857→                <Label>{f.label}</Label>
+   858→                <Input
+   859→                  value={config[f.key] ?? ""}
+   860→                  onChange={(e) => setConfig((c) => ({ ...c, [f.key]: e.target.value }))}
+   861→                  placeholder={f.placeholder}
+   862→                />
+   863→              </div>
+   864→            ))}
+   865→          </div>
+   866→
+   867→          {/* schedule */}
+   868→          <div className="space-y-1.5">
+   869→            <Label>Schedule (cron)</Label>
+   870→            <Input
+   871→              value={schedule}
+   872→              onChange={(e) => setSchedule(e.target.value)}
+   873→              className="font-mono text-xs"
+   874→              placeholder="0 9 * * *"
+   875→            />
+   876→            <p className="text-[11px] text-muted-foreground">
+   877→              Defaults to daily at 09:00 UTC. Standard 5-field cron syntax.
+   878→            </p>
+   879→          </div>
+   880→        </div>
+   881→
+   882→        <DialogFooter>
+   883→          <Button variant="ghost" onClick={() => onOpenChange(false)}>Cancel</Button>
+   884→          <Button onClick={create} disabled={creating} className="gap-2">
+   885→            <Plus className="h-4 w-4" /> {creating ? "Creating…" : "Create source"}
+   886→          </Button>
+   887→        </DialogFooter>
+   888→      </DialogContent>
+   889→    </Dialog>
+   890→  );
+   891→}
+   892→
+   893→function buildDefaults(type: SourceTypeKey): Record<string, string> {
+   894→  const next: Record<string, string> = {};
+   895→  for (const f of SOURCE_FIELD_DEFS[type]) next[f.key] = f.defaultValue;
+   896→  return next;
+   897→}
+   898→
+   899→/* ----------------------- Manual upload tab ----------------------- */
+   900→
+   901→interface UploadHistoryEntry {
+   902→  id: string;
+   903→  timestamp: string;
+   904→  format: "csv" | "json";
+   905→  totalRows: number;
+   906→  inserted: number;
+   907→  skipped: number;
+   908→  errors: number;
+   909→}
+   910→
+   911→interface UploadResult {
+   912→  inserted: number;
+   913→  skipped: number;
+   914→  errors: number;
+   915→  errorSamples: string[];
+   916→  totalRows: number;
+   917→}
+   918→
+   919→function ManualUpload() {
+   920→  const { toast } = useToast();
+   921→  const activeProjectId = useApp((s) => s.activeProjectId);
+   922→  const [format, setFormat] = useState<"csv" | "json">("csv");
+   923→  const [content, setContent] = useState("");
+   924→  const [uploading, setUploading] = useState(false);
+   925→  const [result, setResult] = useState<UploadResult | null>(null);
+   926→  const [analyzing, setAnalyzing] = useState(false);
+   927→  const [history, setHistory] = useState<UploadHistoryEntry[]>([]);
+   928→
+   929→  const loadSample = () => {
+   930→    setFormat("csv");
+   931→    setContent(SAMPLE_CSV);
+   932→    setResult(null);
+   933→  };
+   934→
+   935→  const upload = async () => {
+   936→    if (!content.trim()) {
+   937→      toast({
+   938→        title: "Nothing to upload",
+   939→        variant: "destructive",
+   940→        description: "Paste some CSV or JSON first.",
+   941→      });
+   942→      return;
+   943→    }
+   944→    setUploading(true);
+   945→    try {
+   946→      const r = await api.ingest(content, format, activeProjectId);
+   947→      const res: UploadResult = {
+   948→        inserted: r.inserted,
+   949→        skipped: r.skipped,
+   950→        errors: r.errors,
+   951→        errorSamples: r.errorSamples ?? [],
+   952→        totalRows: r.totalRows,
+   953→      };
+   954→      setResult(res);
+   955→      setHistory((h) => [
+   956→        {
+   957→          id: `up_${Date.now()}`,
+   958→          timestamp: new Date().toISOString(),
+   959→          format,
+   960→          totalRows: res.totalRows,
+   961→          inserted: res.inserted,
+   962→          skipped: res.skipped,
+   963→          errors: res.errors,
+   964→        },
+   965→        ...h,
+   966→      ]);
+   967→      toast({
+   968→        title: res.errors > 0 ? "Upload completed with errors" : "Upload complete",
+   969→        description: `${res.inserted} inserted · ${res.skipped} skipped · ${res.errors} errors.`,
+   970→        variant: res.errors > 0 ? "destructive" : "default",
+   971→      });
+   972→    } catch (e) {
+   973→      toast({
+   974→        title: "Upload failed",
+   975→        variant: "destructive",
+   976→        description: e instanceof Error ? e.message : "",
+   977→      });
+   978→    } finally {
+   979→      setUploading(false);
+   980→    }
+   981→  };
+   982→
+   983→  const runAnalysis = async () => {
+   984→    setAnalyzing(true);
+   985→    try {
+   986→      const r = await api.analyze(500, activeProjectId);
+   987→      toast({
+   988→        title: "AI analysis queued",
+   989→        description: r.message ?? `Processed ${r.processed} new reviews.`,
+   990→      });
+   991→    } catch (e) {
+   992→      toast({
+   993→        title: "AI analysis failed",
+   994→        variant: "destructive",
+   995→        description: e instanceof Error ? e.message : "",
+   996→      });
+   997→    } finally {
+   998→      setAnalyzing(false);
+   999→    }
+  1000→  };
+  1001→
+  1002→  const ok = result !== null && result.errors === 0;
+  1003→
+  1004→  return (
+  1005→    <div className="space-y-6">
+  1006→      {/* upload area */}
+  1007→      <ChartCard
+  1008→        title="Manual upload"
+  1009→        subtitle="Paste raw CSV or JSON reviews. They are deduplicated against existing reviews and queued for AI analysis."
+  1010→        action={
+  1011→          <Button variant="outline" size="sm" className="gap-1.5" onClick={loadSample}>
+  1012→            <FileText className="h-3.5 w-3.5" /> Load sample CSV
+  1013→          </Button>
+  1014→        }
+  1015→      >
+  1016→        <div className="space-y-3">
+  1017→          {/* format toggle */}
+  1018→          <div className="flex items-center gap-2">
+  1019→            <Label className="text-xs text-muted-foreground">Format</Label>
+  1020→            <div className="inline-flex rounded-md border border-border/60 bg-secondary/30 p-0.5">
+  1021→              <button
+  1022→                type="button"
+  1023→                onClick={() => setFormat("csv")}
+  1024→                className={cn(
+  1025→                  "inline-flex items-center gap-1.5 rounded px-2.5 py-1 text-xs font-medium transition",
+  1026→                  format === "csv" ? "bg-foreground text-background" : "text-muted-foreground hover:text-foreground",
+  1027→                )}
+  1028→              >
+  1029→                <FileText className="h-3 w-3" /> CSV
+  1030→              </button>
+  1031→              <button
+  1032→                type="button"
+  1033→                onClick={() => setFormat("json")}
+  1034→                className={cn(
+  1035→                  "inline-flex items-center gap-1.5 rounded px-2.5 py-1 text-xs font-medium transition",
+  1036→                  format === "json" ? "bg-foreground text-background" : "text-muted-foreground hover:text-foreground",
+  1037→                )}
+  1038→              >
+  1039→                <FileJson className="h-3 w-3" /> JSON
+  1040→              </button>
+  1041→            </div>
+  1042→          </div>
+  1043→
+  1044→          {/* dropzone + textarea */}
+  1045→          <div className="rounded-lg border border-dashed border-border/70 bg-card/40 p-3">
+  1046→            <div className="mb-2 flex items-center justify-center gap-2 py-2 text-muted-foreground">
+  1047→              <Upload className="h-4 w-4" />
+  1048→              <span className="text-xs">Drag &amp; drop a CSV or JSON file, or paste below</span>
+  1049→            </div>
+  1050→            <Textarea
+  1051→              value={content}
+  1052→              onChange={(e) => setContent(e.target.value)}
+  1053→              placeholder={
+  1054→                format === "csv"
+  1055→                  ? "text,rating,source,author,title,source_review_id\n\"Great app!\",5,google_play,user1,Title here,rev_001"
+  1056→                  : '[\n  { "text": "Great app!", "rating": 5, "source": "google_play", "author": "user1", "title": "Title here", "source_review_id": "rev_001" }\n]'
+  1057→              }
+  1058→              className="min-h-[180px] resize-y font-mono text-xs"
+  1059→            />
+  1060→          </div>
+  1061→
+  1062→          <div className="flex flex-wrap items-center justify-between gap-2">
+  1063→            <p className="text-[11px] text-muted-foreground">
+  1064→              {content
+  1065→                ? `${content.split("\n").length} line(s) · ~${content.length} chars`
+  1066→                : "Empty — load sample or paste."}
+  1067→            </p>
+  1068→            <div className="flex gap-2">
+  1069→              <Button
+  1070→                variant="outline"
+  1071→                size="sm"
+  1072→                onClick={() => {
+  1073→                  setContent("");
+  1074→                  setResult(null);
+  1075→                }}
+  1076→                disabled={!content && !result}
+  1077→              >
+  1078→                Clear
+  1079→              </Button>
+  1080→              <Button size="sm" className="gap-1.5" onClick={upload} disabled={uploading || !content.trim()}>
+  1081→                <Upload className="h-3.5 w-3.5" /> {uploading ? "Uploading…" : "Upload"}
+  1082→              </Button>
+  1083→            </div>
+  1084→          </div>
+  1085→        </div>
+  1086→      </ChartCard>
+  1087→
+  1088→      {/* result panel */}
+  1089→      {result ? (
+  1090→        <Card
+  1091→          className={cn(
+  1092→            "border-border/60 bg-card p-5",
+  1093→            ok ? "border-emerald-500/30" : "border-amber-500/30",
+  1094→          )}
+  1095→        >
+  1096→          <div className="flex items-start gap-3">
+  1097→            {ok ? (
+  1098→              <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-emerald-400" />
+  1099→            ) : (
+  1100→              <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-amber-400" />
+  1101→            )}
+  1102→            <div className="flex-1">
+  1103→              <p className="font-heading text-sm font-semibold text-foreground">
+  1104→                {ok ? "Upload succeeded" : "Upload completed with issues"}
+  1105→              </p>
+  1106→              <p className="mt-0.5 text-xs text-muted-foreground">
+  1107→                Parsed {result.totalRows} row(s) from your {format.toUpperCase()} payload.
+  1108→              </p>
+  1109→
+  1110→              <div className="mt-3 grid grid-cols-3 gap-3">
+  1111→                <ResultStat label="Inserted" value={result.inserted} accent="green" />
+  1112→                <ResultStat label="Skipped (dup)" value={result.skipped} accent="amber" />
+  1113→                <ResultStat label="Errors" value={result.errors} accent="red" />
+  1114→              </div>
+  1115→
+  1116→              {result.errorSamples.length > 0 ? (
+  1117→                <div className="mt-3">
+  1118→                  <p className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
+  1119→                    Error samples
+  1120→                  </p>
+  1121→                  <ScrollArea className="mt-1.5 max-h-32 rounded-md border border-border/40 bg-secondary/20 p-2">
+  1122→                    <ul className="space-y-1 text-[11px] text-red-300/90">
+  1123→                      {result.errorSamples.slice(0, 10).map((s, i) => (
+  1124→                        <li key={i} className="font-mono leading-relaxed">• {s}</li>
+  1125→                      ))}
+  1126→                    </ul>
+  1127→                  </ScrollArea>
+  1128→                </div>
+  1129→              ) : null}
+  1130→
+  1131→              <div className="mt-4 flex flex-wrap gap-2">
+  1132→                <Button
+  1133→                  size="sm"
+  1134→                  className="gap-1.5"
+  1135→                  onClick={runAnalysis}
+  1136→                  disabled={analyzing || result.inserted === 0}
+  1137→                >
+  1138→                  <Sparkles className="h-3.5 w-3.5" /> {analyzing ? "Analyzing…" : "Run AI Analysis"}
+  1139→                </Button>
+  1140→                <Button size="sm" variant="outline" onClick={() => setContent("")}>
+  1141→                  Upload more
+  1142→                </Button>
+  1143→              </div>
+  1144→            </div>
+  1145→          </div>
+  1146→        </Card>
+  1147→      ) : null}
+  1148→
+  1149→      {/* CSV format guide */}
+  1150→      <ChartCard title="CSV format guide" subtitle="Expected columns when uploading CSV reviews.">
+  1151→        <div className="space-y-3">
+  1152→          <div className="flex flex-wrap gap-2">
+  1153→            {["text", "rating", "source", "author", "title", "source_review_id"].map((c) => (
+  1154→              <Badge
+  1155→                key={c}
+  1156→                variant="outline"
+  1157→                className="border-border/70 bg-secondary/40 font-mono text-[11px] text-foreground/80"
+  1158→              >
+  1159→                {c}
+  1160→              </Badge>
+  1161→            ))}
+  1162→          </div>
+  1163→          <Table>
+  1164→            <TableHeader>
+  1165→              <TableRow className="border-border/40 hover:bg-transparent">
+  1166→                <TableHead className="h-8 text-[10px] uppercase text-muted-foreground">Column</TableHead>
+  1167→                <TableHead className="h-8 text-[10px] uppercase text-muted-foreground">Required</TableHead>
+  1168→                <TableHead className="h-8 text-[10px] uppercase text-muted-foreground">Description</TableHead>
+  1169→              </TableRow>
+  1170→            </TableHeader>
+  1171→            <TableBody>
+  1172→              {(
+  1173→                [
+  1174→                  ["text", "Yes", "The review body. Wrap in quotes to escape commas."],
+  1175→                  ["rating", "Yes", "Integer from 1 to 5."],
+  1176→                  ["source", "Yes", "One of: google_play, app_store, reddit, twitter, csv_upload."],
+  1177→                  ["author", "Yes", "Author handle or display name."],
+  1178→                  ["title", "No", "Review title. Leave empty for Twitter / some Reddit posts."],
+  1179→                  ["source_review_id", "Yes", "Unique ID from the upstream source — used for dedup."],
+  1180→                ] as const
+  1181→              ).map(([col, req, desc]) => (
+  1182→                <TableRow key={col} className="border-border/30">
+  1183→                  <TableCell className="font-mono text-xs text-foreground/90">{col}</TableCell>
+  1184→                  <TableCell className="text-xs text-muted-foreground">{req}</TableCell>
+  1185→                  <TableCell className="text-xs text-muted-foreground">{desc}</TableCell>
+  1186→                </TableRow>
+  1187→              ))}
+  1188→            </TableBody>
+  1189→          </Table>
+  1190→          <div className="rounded-md border border-border/40 bg-secondary/20 p-3">
+  1191→            <p className="mb-1 text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
+  1192→              Example row
+  1193→            </p>
+  1194→            <code className="block whitespace-pre-wrap font-mono text-[11px] leading-relaxed text-foreground/80">
+  1195→              {`"Fresh Produce Delivery keeps surfacing the same 20 items",2,google_play,jane_doe42,Recommendation fatigue,gp_12345`}
+  1196→            </code>
+  1197→          </div>
+  1198→        </div>
+  1199→      </ChartCard>
+  1200→
+  1201→      {/* upload history */}
+  1202→      <ChartCard title="Upload history" subtitle="In-session record of manual uploads.">
+  1203→        {history.length === 0 ? (
+  1204→          <EmptyState title="No uploads yet" description="Your manual uploads will appear here." />
+  1205→        ) : (
+  1206→          <Table>
+  1207→            <TableHeader>
+  1208→              <TableRow className="border-border/40 hover:bg-transparent">
+  1209→                <TableHead className="h-8 text-[10px] uppercase text-muted-foreground">When</TableHead>
+  1210→                <TableHead className="h-8 text-[10px] uppercase text-muted-foreground">Format</TableHead>
+  1211→                <TableHead className="h-8 text-[10px] uppercase text-muted-foreground">Rows</TableHead>
+  1212→                <TableHead className="h-8 text-[10px] uppercase text-muted-foreground">Inserted</TableHead>
+  1213→                <TableHead className="h-8 text-[10px] uppercase text-muted-foreground">Skipped</TableHead>
+  1214→                <TableHead className="h-8 text-[10px] uppercase text-muted-foreground">Errors</TableHead>
+  1215→              </TableRow>
+  1216→            </TableHeader>
+  1217→            <TableBody>
+  1218→              {history.map((h) => (
+  1219→                <TableRow key={h.id} className="border-border/30">
+  1220→                  <TableCell className="text-xs text-muted-foreground">
+  1221→                    {new Date(h.timestamp).toLocaleString()}
+  1222→                  </TableCell>
+  1223→                  <TableCell>
+  1224→                    <Badge
+  1225→                      variant="outline"
+  1226→                      className="border-border/70 bg-secondary/40 text-[10px] font-mono uppercase"
+  1227→                    >
+  1228→                      {h.format}
+  1229→                    </Badge>
+  1230→                  </TableCell>
+  1231→                  <TableCell className="text-xs">{h.totalRows}</TableCell>
+  1232→                  <TableCell className="text-xs text-emerald-400">{h.inserted}</TableCell>
+  1233→                  <TableCell className="text-xs text-amber-400">{h.skipped}</TableCell>
+  1234→                  <TableCell className="text-xs text-red-400">{h.errors}</TableCell>
+  1235→                </TableRow>
+  1236→              ))}
+  1237→            </TableBody>
+  1238→          </Table>
+  1239→        )}
+  1240→      </ChartCard>
+  1241→    </div>
+  1242→  );
+  1243→}
+  1244→
+  1245→function ResultStat({
+  1246→  label,
+  1247→  value,
+  1248→  accent,
+  1249→}: {
+  1250→  label: string;
+  1251→  value: number;
+  1252→  accent: "green" | "amber" | "red";
+  1253→}) {
+  1254→  const cls = accent === "green" ? "rp-bg-positive" : accent === "amber" ? "rp-bg-mixed" : "rp-bg-negative";
+  1255→  const color =
+  1256→    accent === "green" ? "text-emerald-400" : accent === "amber" ? "text-amber-400" : "text-red-400";
+  1257→  return (
+  1258→    <div className="rounded-md border border-border/50 bg-secondary/20 p-3">
+  1259→      <p className="text-[10px] font-medium uppercase tracking-wider text-muted-foreground">{label}</p>
+  1260→      <p className={cn("mt-1 font-heading text-2xl font-semibold", color)}>{value}</p>
+  1261→      <span className={cn("mt-1 block h-1 w-full rounded-full", cls)} />
+  1262→    </div>
+  1263→  );
+  1264→}
