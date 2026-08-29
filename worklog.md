@@ -204,3 +204,54 @@ Key files added/modified:
 - `src/app/page.tsx` — MODIFIED: Added ReportsView (8th view), Reviews search, Compare mode, keyboard shortcuts, CompareRow component, useRef import
 
 Current app state: 8 views, 62/62 reviews processed, 9 opportunities, 7 API endpoints, dark bold theme with animations + keyboard shortcuts
+
+---
+Task ID: 5
+Agent: Main (Z.ai Code) — Auto-review cron (round 3)
+Task: QA testing + Methodology view + Help overlay + styling polish (scrollbars, skeletons)
+
+Work Log:
+- Read worklog.md to understand prior progress (Tasks 1-4 completed, 8 views, 62/62 reviews processed)
+- Performed QA testing via agent-browser across all 8 views — all rendering correctly, no errors
+- Tested Ask AI chat — returned answer with 5 cited sources (LLM integration confirmed working)
+- App is stable, so focused on adding the Methodology view (brief requirement) and polish
+
+- **NEW VIEW: Methodology** (9th nav item) — explains how the discovery engine works
+  - Pipeline diagram: 4-stage flow (Ingest → Code → Quantify → Rank) with icons, descriptions, and details
+  - 13-field extraction schema: all fields listed with type signatures, color-coded by category (baseline/discovery/leverage)
+  - Composite scoring formula: visual formula + 4 score components with descriptions and max values
+  - Solvability heuristic: 9 blocker types with 1-10 dot visualization (color-coded green/amber/red)
+  - Tech stack: 6 technologies (Next.js 16, Prisma, z-ai-web-dev-sdk, Recharts, Framer Motion, GitHub Actions)
+  - Animated entrance for pipeline stages and schema fields
+
+- **NEW FEATURE: Help overlay** — keyboard shortcuts + metrics glossary
+  - Triggered by "?" key or Help button in header
+  - Shows all 9 view shortcuts (1-9), "/" for search, "?" for help
+  - Metrics glossary with 7 definitions (Composite Score, Solvability, Funnel Specificity, etc.)
+  - Close with Escape key or X button
+  - Backdrop blur, animated entrance/exit, click-outside-to-close
+
+- **STYLING POLISH**:
+  - Custom dark theme scrollbars (webkit + Firefox) — 10px wide, #1F222B thumb, #0A0B0F track
+  - Skeleton shimmer animation CSS class for loading states
+  - Smooth focus rings (pink glow on input/button focus)
+  - fadeInUp keyframe animation for content
+  - pinkPulse glow animation for accent elements
+  - Added to globals.css
+
+- All 9 views verified via agent-browser
+- Tested Help overlay via keyboard (?), button, and Escape — all working
+- Lint clean (0 errors in my source files; 7 errors all in uploaded reference project)
+
+Stage Summary:
+- **9 views total** (was 8): Dashboard, Opportunities, Insights, Sources, Reviews, Ask AI, Segments, Reports, Methodology
+- **Methodology view** explains the pipeline, 13-field schema, scoring formula, and solvability heuristic — directly supports the fellowship brief's "explain how it works" requirement
+- **Help overlay** with keyboard shortcuts (1-9, /, ?) and 7 metric definitions — discoverable via Help button + "?" key
+- **Custom scrollbars** matching the dark bold aesthetic
+- **CSS animations**: skeleton shimmer, fadeInUp, pinkPulse, smooth focus rings
+
+Key files added/modified:
+- `src/app/globals.css` — MODIFIED: Custom scrollbars, skeleton shimmer, focus rings, fadeInUp, pinkPulse animations
+- `src/app/page.tsx` — MODIFIED: Added MethodologyView (9th view), HelpOverlay component, BookOpen/HelpCircle/Keyboard/GitBranch/Workflow/Code/Calculator icons, showHelp state, "?" and Escape keyboard shortcuts, Help button in header
+
+Current app state: 9 views, 62/62 reviews processed, 9 opportunities, 7 API endpoints, dark bold theme with animations, keyboard shortcuts, and help overlay

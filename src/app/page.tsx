@@ -9,7 +9,8 @@ import {
   CheckCircle2, Clock, Database, Filter, Plus, Play,
   Radio, Github, Calendar, Activity, FileText, Copy,
   TrendingDown, Minus, Share2, Download, Hash, FileDown,
-  GitCompare, X
+  GitCompare, X, BookOpen, HelpCircle, Keyboard, GitBranch,
+  Workflow, Code, Calculator
 } from 'lucide-react'
 import {
   BarChart, Bar, PieChart, Pie, Cell, XAxis, YAxis,
@@ -96,13 +97,14 @@ function prettify(str: string): string {
 // ============================================================================
 // MAIN
 // ============================================================================
-type View = 'dashboard' | 'opportunities' | 'insights' | 'sources' | 'reviews' | 'askai' | 'segments' | 'reports'
+type View = 'dashboard' | 'opportunities' | 'insights' | 'sources' | 'reviews' | 'askai' | 'segments' | 'reports' | 'methodology'
 
 export default function Home() {
   const [view, setView] = useState<View>('dashboard')
   const [data, setData] = useState<InsightsData | null>(null)
   const [loading, setLoading] = useState(true)
   const [processing, setProcessing] = useState(false)
+  const [showHelp, setShowHelp] = useState(false)
 
   const fetchInsights = useCallback(async () => {
     setLoading(true)
@@ -134,12 +136,22 @@ export default function Home() {
     { id: 'askai', label: 'Ask AI', icon: Sparkles, desc: 'Chat with data' },
     { id: 'segments', label: 'Segments', icon: Users, desc: 'User behavior cuts' },
     { id: 'reports', label: 'Reports', icon: FileDown, desc: 'Download report' },
+    { id: 'methodology', label: 'Methodology', icon: BookOpen, desc: 'How it works' },
   ]
 
-  // Keyboard shortcuts: 1-8 to switch views
+  // Keyboard shortcuts: 1-9 to switch views, ? for help, Esc to close help
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setShowHelp(false)
+        return
+      }
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return
+      if (e.key === '?' || (e.shiftKey && e.key === '/')) {
+        e.preventDefault()
+        setShowHelp(s => !s)
+        return
+      }
       const key = e.key
       const idx = parseInt(key) - 1
       if (idx >= 0 && idx < navItems.length) {
@@ -231,6 +243,7 @@ export default function Home() {
                 {view === 'askai' && 'Ask questions about the feedback — powered by RAG'}
                 {view === 'segments' && 'How behaviors differ across user segments'}
                 {view === 'reports' && 'Generate and download PM fellowship report'}
+                {view === 'methodology' && 'How the discovery engine works — pipeline & scoring'}
               </p>
             </div>
             {data?.overview && (
@@ -249,6 +262,16 @@ export default function Home() {
                     <span>{data.overview.pending} pending</span>
                   </div>
                 )}
+                <button
+                  onClick={() => setShowHelp(true)}
+                  className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium transition"
+                  style={{ backgroundColor: C.card, color: C.textSec, border: `1px solid ${C.border}` }}
+                  title="Keyboard shortcuts (?)"
+                >
+                  <HelpCircle className="w-3.5 h-3.5" />
+                  <span className="hidden sm:inline">Help</span>
+                  <kbd style={{ backgroundColor: C.bg, padding: '1px 5px', borderRadius: 4, fontSize: 10, border: `1px solid ${C.border}` }}>?</kbd>
+                </button>
               </div>
             )}
           </div>
@@ -277,11 +300,293 @@ export default function Home() {
                 {view === 'askai' && <AskAIView />}
                 {view === 'segments' && <SegmentsView data={data} />}
                 {view === 'reports' && <ReportsView />}
+                {view === 'methodology' && <MethodologyView />}
               </motion.div>
             </AnimatePresence>
           )}
         </div>
       </main>
+
+      {/* ===== HELP OVERLAY ===== */}
+      <AnimatePresence>
+        {showHelp && <HelpOverlay onClose={() => setShowHelp(false)} navItems={navItems} />}
+      </AnimatePresence>
+    </div>
+  )
+}
+
+// ============================================================================
+// HELP OVERLAY — keyboard shortcuts + metric definitions
+// ============================================================================
+function HelpOverlay({ onClose, navItems }: { onClose: () => void; navItems: any[] }) {
+  return (
+    <motion.div
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      exit={{ opacity: 0 }}
+      transition={{ duration: 0.2 }}
+      className="fixed inset-0 z-50 flex items-center justify-center p-4"
+      style={{ backgroundColor: 'rgba(0,0,0,0.7)', backdropFilter: 'blur(4px)' }}
+      onClick={onClose}
+    >
+      <motion.div
+        initial={{ scale: 0.95, y: 10 }}
+        animate={{ scale: 1, y: 0 }}
+        exit={{ scale: 0.95, y: 10 }}
+        transition={{ duration: 0.2 }}
+        className="rounded-2xl p-6 max-w-2xl w-full max-h-[80vh] overflow-y-auto"
+        style={{ backgroundColor: C.card, border: `1px solid ${C.borderActive}` }}
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="flex items-center justify-between mb-5">
+          <div className="flex items-center gap-2">
+            <div className="w-9 h-9 rounded-lg flex items-center justify-center" style={{ backgroundColor: C.pinkGlow }}>
+              <Keyboard className="w-5 h-5" style={{ color: C.pink }} />
+            </div>
+            <div>
+              <h2 className="text-lg font-bold" style={{ color: C.text }}>Keyboard Shortcuts &amp; Glossary</h2>
+              <p className="text-xs" style={{ color: C.textDim }}>Press <kbd style={{ backgroundColor: C.bg, padding: '1px 5px', borderRadius: 4, fontSize: 10, border: `1px solid ${C.border}` }}>Esc</kbd> to close</p>
+            </div>
+          </div>
+          <button onClick={onClose} style={{ color: C.textDim }}>
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+
+        {/* Shortcuts section */}
+        <div className="mb-6">
+          <h3 className="text-sm font-semibold mb-3" style={{ color: C.text }}>Navigation</h3>
+          <div className="grid grid-cols-2 gap-2">
+            {navItems.map((item, i) => (
+              <div key={item.id} className="flex items-center justify-between rounded-lg p-2.5" style={{ backgroundColor: C.bg, border: `1px solid ${C.border}` }}>
+                <span className="text-sm" style={{ color: C.textSec }}>{item.label}</span>
+                <kbd style={{ backgroundColor: C.card, padding: '2px 8px', borderRadius: 4, fontSize: 11, border: `1px solid ${C.border}`, color: C.text }}>{i + 1}</kbd>
+              </div>
+            ))}
+            <div className="flex items-center justify-between rounded-lg p-2.5" style={{ backgroundColor: C.bg, border: `1px solid ${C.border}` }}>
+              <span className="text-sm" style={{ color: C.textSec }}>Focus search (Reviews)</span>
+              <kbd style={{ backgroundColor: C.card, padding: '2px 8px', borderRadius: 4, fontSize: 11, border: `1px solid ${C.border}`, color: C.text }}>/</kbd>
+            </div>
+            <div className="flex items-center justify-between rounded-lg p-2.5" style={{ backgroundColor: C.bg, border: `1px solid ${C.border}` }}>
+              <span className="text-sm" style={{ color: C.textSec }}>Toggle this overlay</span>
+              <kbd style={{ backgroundColor: C.card, padding: '2px 8px', borderRadius: 4, fontSize: 11, border: `1px solid ${C.border}`, color: C.text }}>?</kbd>
+            </div>
+          </div>
+        </div>
+
+        {/* Metrics glossary */}
+        <div>
+          <h3 className="text-sm font-semibold mb-3" style={{ color: C.text }}>Metrics Glossary</h3>
+          <div className="space-y-3">
+            {[
+              { term: 'Composite Score', desc: 'Overall opportunity ranking (0-100). Combines frequency, funnel specificity, cross-source, and metric relevance.' },
+              { term: 'Solvability (without money)', desc: '1-10 heuristic score. Higher = solvable without monetary incentives (confidence/utility/information based).' },
+              { term: 'Funnel Specificity', desc: '% of reviews in decision/consideration/wishlist stages. Higher = closer to the purchase decision.' },
+              { term: 'Cross-Source', desc: 'Number of distinct sources (Reddit, App Store, etc.) where this theme appears. More = more robust signal.' },
+              { term: 'Metric Relevance', desc: '% of reviews flagged as plausibly influencing 30-day wishlist conversion. Filters out post-purchase noise.' },
+              { term: 'Bookmark Rate', desc: '% of wishlisted items that are aspirational, not genuine purchase intent. Sets a ceiling on conversion.' },
+              { term: 'Intent Type', desc: 'Genuine intent vs deliberation vs aspirational bookmark vs occasion deferred vs ambiguous.' },
+            ].map((m, i) => (
+              <div key={i} className="rounded-lg p-3" style={{ backgroundColor: C.bg, border: `1px solid ${C.border}` }}>
+                <div className="text-sm font-semibold mb-1" style={{ color: C.pink }}>{m.term}</div>
+                <div className="text-xs leading-relaxed" style={{ color: C.textSec }}>{m.desc}</div>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        <div className="mt-5 pt-4 text-xs text-center" style={{ borderTop: `1px solid ${C.border}`, color: C.textDim }}>
+          Discovery Engine · Myntra Wishlist Study · PM Fellowship Project
+        </div>
+      </motion.div>
+    </motion.div>
+  )
+}
+
+// ============================================================================
+// METHODOLOGY VIEW — how the discovery engine works
+// ============================================================================
+function MethodologyView() {
+  const pipeline = [
+    { step: '1', title: 'Ingest', icon: Database, desc: 'Reviews collected from Reddit, App Store, Google Play, YouTube, Quora', detail: '62 reviews across 5 sources. Dedup via SHA-256 content hash.' },
+    { step: '2', title: 'Code', icon: Code, desc: 'AI extracts 13 structured fields per review (batch size: 15)', detail: 'Temperature 0.1, JSON mode, 4-strategy robust parser. Beyond sentiment: funnel, segment, intent, blocker, workaround.' },
+    { step: '3', title: 'Quantify', icon: Calculator, desc: 'Cluster by blocker type, compute composite scores', detail: 'Frequency (30) + Funnel Specificity (30) + Cross-Source (20) + Metric Relevance (20) = 0-100' },
+    { step: '4', title: 'Rank', icon: Target, desc: 'Sort by composite score, plot on 2×2 impact/solvability matrix', detail: 'Top-right quadrant = pursue first (high impact, solvable without money).' },
+  ]
+
+  const fields = [
+    { name: 'sentiment', type: 'positive | negative | neutral | mixed', category: 'baseline' },
+    { name: 'sentiment_confidence', type: '0.0 - 1.0', category: 'baseline' },
+    { name: 'category', type: 'sizing | styling | price | social_proof | ...', category: 'baseline' },
+    { name: 'priority', type: 'critical | high | medium | low', category: 'baseline' },
+    { name: 'summary', type: 'one-sentence AI summary', category: 'baseline' },
+    { name: 'funnel_stage', type: 'discovery → post_purchase', category: 'discovery' },
+    { name: 'user_segment', type: 'occasion | casual | trend | bargain | premium | gift', category: 'discovery' },
+    { name: 'intent_type', type: 'genuine | deliberation | aspirational | deferred', category: 'discovery' },
+    { name: 'blocker_type', type: 'fit | styling | price | comparison | overwhelm | ...', category: 'discovery' },
+    { name: 'workaround', type: 'what user does outside the app', category: 'leverage' },
+    { name: 'opportunity', type: 'hypothesis for product change', category: 'leverage' },
+    { name: 'key_phrases', type: 'array of important phrases', category: 'leverage' },
+    { name: 'metric_relevant', type: 'boolean — affects 30d conversion?', category: 'leverage' },
+  ]
+
+  return (
+    <div className="max-w-5xl space-y-6">
+      {/* Pipeline diagram */}
+      <div className="rounded-xl p-6" style={{ backgroundColor: C.card, border: `1px solid ${C.border}` }}>
+        <div className="flex items-center gap-2 mb-1">
+          <Workflow className="w-5 h-5" style={{ color: C.pink }} />
+          <h2 className="font-bold" style={{ color: C.text }}>The Pipeline</h2>
+        </div>
+        <p className="text-sm mb-5" style={{ color: C.textDim }}>From raw user conversations to ranked, decision-ready opportunities</p>
+        <div className="grid grid-cols-4 gap-3">
+          {pipeline.map((p, i) => {
+            const Icon = p.icon
+            return (
+              <div key={i} className="relative">
+                {i < pipeline.length - 1 && (
+                  <div className="absolute top-8 left-[60%] w-[80%] h-[2px]" style={{ backgroundColor: C.border }} />
+                )}
+                <motion.div
+                  initial={{ opacity: 0, x: -10 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  transition={{ delay: i * 0.1 }}
+                  className="relative rounded-xl p-4"
+                  style={{ backgroundColor: C.bg, border: `1px solid ${C.border}` }}
+                >
+                  <div className="flex items-center gap-2 mb-3">
+                    <span className="w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold" style={{ backgroundColor: C.pink, color: '#fff' }}>{p.step}</span>
+                    <Icon className="w-4 h-4" style={{ color: C.pink }} />
+                  </div>
+                  <div className="font-bold text-sm mb-1" style={{ color: C.text }}>{p.title}</div>
+                  <div className="text-xs mb-2" style={{ color: C.textSec }}>{p.desc}</div>
+                  <div className="text-[11px] leading-relaxed" style={{ color: C.textDim }}>{p.detail}</div>
+                </motion.div>
+              </div>
+            )
+          })}
+        </div>
+      </div>
+
+      {/* 13-field schema */}
+      <div className="rounded-xl p-6" style={{ backgroundColor: C.card, border: `1px solid ${C.border}` }}>
+        <div className="flex items-center gap-2 mb-1">
+          <Code className="w-5 h-5" style={{ color: C.pink }} />
+          <h2 className="font-bold" style={{ color: C.text }}>13-Field Extraction Schema</h2>
+        </div>
+        <p className="text-sm mb-4" style={{ color: C.textDim }}>Each review is coded into 13 structured dimensions — going beyond sentiment</p>
+        <div className="space-y-2">
+          {fields.map((f, i) => {
+            const catColor = f.category === 'baseline' ? C.blue : f.category === 'discovery' ? C.pink : C.emerald
+            const catLabel = f.category === 'baseline' ? 'Baseline' : f.category === 'discovery' ? 'Discovery' : 'Leverage'
+            return (
+              <motion.div
+                key={i}
+                initial={{ opacity: 0, y: 5 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ delay: i * 0.03 }}
+                className="flex items-center gap-3 rounded-lg p-3"
+                style={{ backgroundColor: C.bg, border: `1px solid ${C.border}` }}
+              >
+                <span className="px-2 py-0.5 rounded text-[10px] font-medium flex-shrink-0 w-16 text-center" style={{ backgroundColor: catColor + '20', color: catColor }}>
+                  {catLabel}
+                </span>
+                <code className="text-sm font-mono flex-shrink-0" style={{ color: C.text, minWidth: '180px' }}>{f.name}</code>
+                <span className="text-xs" style={{ color: C.textDim }}>{f.type}</span>
+              </motion.div>
+            )
+          })}
+        </div>
+      </div>
+
+      {/* Scoring formula */}
+      <div className="rounded-xl p-6" style={{ backgroundColor: C.card, border: `1px solid ${C.border}` }}>
+        <div className="flex items-center gap-2 mb-1">
+          <Calculator className="w-5 h-5" style={{ color: C.pink }} />
+          <h2 className="font-bold" style={{ color: C.text }}>Composite Scoring Formula</h2>
+        </div>
+        <p className="text-sm mb-4" style={{ color: C.textDim }}>How opportunities are quantified and compared</p>
+        <div className="rounded-lg p-4 mb-4" style={{ backgroundColor: C.bg, border: `1px solid ${C.border}` }}>
+          <code className="text-sm font-mono" style={{ color: C.text }}>
+            <span style={{ color: C.pink }}>Composite Score</span> = <span style={{ color: C.blue }}>Frequency</span> (30) + <span style={{ color: C.emerald }}>Funnel Specificity</span> (30) + <span style={{ color: C.amber }}>Cross-Source</span> (20) + <span style={{ color: C.purple }}>Metric Relevance</span> (20)
+          </code>
+        </div>
+        <div className="grid grid-cols-2 gap-3">
+          {[
+            { name: 'Frequency', max: 30, desc: '% of all reviews that mention this blocker, capped at 30' },
+            { name: 'Funnel Specificity', max: 30, desc: '% of reviews in decision/consideration/wishlist stages' },
+            { name: 'Cross-Source', max: 20, desc: 'Number of distinct sources (× 5, capped at 20)' },
+            { name: 'Metric Relevance', max: 20, desc: '% of reviews flagged as conversion-relevant' },
+          ].map((s, i) => {
+            const colors = [C.blue, C.emerald, C.amber, C.purple]
+            return (
+              <div key={i} className="rounded-lg p-3" style={{ backgroundColor: C.bg, border: `1px solid ${C.border}` }}>
+                <div className="flex items-center justify-between mb-1">
+                  <span className="text-sm font-medium" style={{ color: colors[i] }}>{s.name}</span>
+                  <span className="text-xs" style={{ color: C.textDim }}>/ {s.max}</span>
+                </div>
+                <div className="text-xs leading-relaxed" style={{ color: C.textSec }}>{s.desc}</div>
+              </div>
+            )
+          })}
+        </div>
+      </div>
+
+      {/* Solvability heuristic */}
+      <div className="rounded-xl p-6" style={{ backgroundColor: C.card, border: `1px solid ${C.border}` }}>
+        <div className="flex items-center gap-2 mb-1">
+          <GitBranch className="w-5 h-5" style={{ color: C.pink }} />
+          <h2 className="font-bold" style={{ color: C.text }}>Solvability Without Money</h2>
+        </div>
+        <p className="text-sm mb-4" style={{ color: C.textDim }}>Heuristic score (1-10) — can this be solved WITHOUT monetary incentives?</p>
+        <div className="grid grid-cols-2 gap-2">
+          {[
+            { blocker: 'fit_uncertainty', score: 9 },
+            { blocker: 'size_confusion', score: 9 },
+            { blocker: 'wishlist_overwhelm', score: 9 },
+            { blocker: 'styling_doubt', score: 8 },
+            { blocker: 'comparison_paralysis', score: 8 },
+            { blocker: 'social_proof_absence', score: 7 },
+            { blocker: 'quality_doubt', score: 5 },
+            { blocker: 'price_anxiety', score: 3 },
+            { blocker: 'delivery_concern', score: 2 },
+          ].map((s, i) => (
+            <div key={i} className="flex items-center gap-2 rounded-lg p-2.5" style={{ backgroundColor: C.bg, border: `1px solid ${C.border}` }}>
+              <span className="text-xs flex-1" style={{ color: C.textSec }}>{prettify(s.blocker)}</span>
+              <div className="flex gap-0.5">
+                {Array.from({ length: 10 }).map((_, j) => (
+                  <div key={j} className="w-1 h-3 rounded-sm" style={{ backgroundColor: j < s.score ? (s.score >= 7 ? C.emerald : s.score >= 5 ? C.amber : C.red) : C.border }} />
+                ))}
+              </div>
+              <span className="text-xs font-bold w-5 text-right" style={{ color: s.score >= 7 ? C.emerald : s.score >= 5 ? C.amber : C.red }}>{s.score}</span>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      {/* Tech stack */}
+      <div className="rounded-xl p-6" style={{ backgroundColor: C.card, border: `1px solid ${C.border}` }}>
+        <div className="flex items-center gap-2 mb-1">
+          <Workflow className="w-5 h-5" style={{ color: C.pink }} />
+          <h2 className="font-bold" style={{ color: C.text }}>Tech Stack</h2>
+        </div>
+        <p className="text-sm mb-4" style={{ color: C.textDim }}>The AI-native architecture powering the engine</p>
+        <div className="grid grid-cols-3 gap-3">
+          {[
+            { tech: 'Next.js 16', desc: 'App Router + Server Components' },
+            { tech: 'Prisma + SQLite', desc: 'Database with 13-field schema' },
+            { tech: 'z-ai-web-dev-sdk', desc: 'LLM extraction (temp 0.1)' },
+            { tech: 'Recharts', desc: 'Visualizations & charts' },
+            { tech: 'Framer Motion', desc: 'Animations & transitions' },
+            { tech: 'GitHub Actions', desc: 'Daily 10 AM IST collection' },
+          ].map((t, i) => (
+            <div key={i} className="rounded-lg p-3" style={{ backgroundColor: C.bg, border: `1px solid ${C.border}` }}>
+              <div className="text-sm font-semibold" style={{ color: C.text }}>{t.tech}</div>
+              <div className="text-xs mt-0.5" style={{ color: C.textDim }}>{t.desc}</div>
+            </div>
+          ))}
+        </div>
+      </div>
     </div>
   )
 }
