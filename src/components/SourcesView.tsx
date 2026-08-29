@@ -3,13 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
-import { Badge } from '@/components/ui/badge'
-import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
-import { Textarea } from '@/components/ui/textarea'
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
-import { Database, Upload, Play, Pause, Trash2, Plus, RefreshCw, CheckCircle2, AlertCircle, Clock, History, Zap, ChevronDown, ChevronRight, Sparkles, FileText, FileJson } from 'lucide-react'
+import { Database, Play, Pause, Trash2, Plus, RefreshCw, CheckCircle2, AlertCircle, Clock, History, Zap, ChevronDown, ChevronRight, Sparkles } from 'lucide-react'
 
 // ============================================================================
 // Types
@@ -79,11 +73,6 @@ const DEFAULT_SOURCES: SourceConfig[] = [
   { source: 'trustpilot', name: 'Trustpilot — Myntra Reviews', icon: '⭐', desc: 'Service reviews on Trustpilot', method: 'Web scraping', count: 0, enabled: true },
 ]
 
-const SAMPLE_CSV = `text,rating,source,author,title
-"Saved 3 anarkalis for my cousin wedding but the size chart made no sense. Ended up buying from a local store.",2,google_play,priya_shopping,Size chart confusion
-"The wishlist is useless once it goes above 20 items. You can't sort, can't filter, can't compare.",1,app_store,frustrated_shopper,Wishlist is broken
-"I keep adding kurtis to my wishlist hoping I'll figure out the size later, then I just forget about them.",3,google_play,ananya_r,Wishlist but never buy`
-
 // ============================================================================
 // Helpers
 // ============================================================================
@@ -125,9 +114,6 @@ export function SourcesView({ onRefresh }: { onRefresh: () => void }) {
   const [runLogs, setRunLogs] = useState<RunLog[]>([])
   const [toast, setToast] = useState<ToastMsg | null>(null)
   const [addOpen, setAddOpen] = useState(false)
-  const [csvText, setCsvText] = useState('')
-  const [uploading, setUploading] = useState(false)
-  const [uploadResult, setUploadResult] = useState<any>(null)
 
   // Toast helper
   const showToast = (msg: ToastMsg) => {
@@ -265,29 +251,6 @@ export function SourcesView({ onRefresh }: { onRefresh: () => void }) {
     showToast({ title: `Deleted · ${source.name}`, description: 'Collector removed.' })
   }
 
-  const handleUpload = async () => {
-    if (!csvText.trim()) return
-    setUploading(true)
-    try {
-      const res = await fetch('/api/ingest', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ csv: csvText }),
-      })
-      const json = await res.json()
-      setUploadResult(json)
-      showToast({
-        title: 'Upload complete',
-        description: `${json.inserted || 0} inserted · ${json.duplicates || 0} duplicates · ${json.errors || 0} errors`,
-      })
-      onRefresh()
-    } catch (e: any) {
-      showToast({ title: 'Upload failed', description: e.message, variant: 'destructive' })
-    } finally {
-      setUploading(false)
-    }
-  }
-
   return (
     <div className="space-y-6">
       {/* Toast */}
@@ -307,18 +270,7 @@ export function SourcesView({ onRefresh }: { onRefresh: () => void }) {
         </div>
       )}
 
-      <Tabs defaultValue="auto">
-        <TabsList className="bg-white border border-gray-200">
-          <TabsTrigger value="auto" className="gap-1.5 data-[state=active]:bg-pink-50 data-[state=active]:text-pink-600">
-            <Database className="h-3.5 w-3.5" /> Automated Sources
-          </TabsTrigger>
-          <TabsTrigger value="manual" className="gap-1.5 data-[state=active]:bg-pink-50 data-[state=active]:text-pink-600">
-            <Upload className="h-3.5 w-3.5" /> Manual Upload
-          </TabsTrigger>
-        </TabsList>
-
-        {/* ==================== TAB 1: Automated ==================== */}
-        <TabsContent value="auto" className="mt-4 space-y-6">
+      <div className="space-y-6">
           {/* Pull Reviews Banner */}
           <div className="relative overflow-hidden rounded-xl border border-pink-200 bg-gradient-to-r from-pink-50 via-pink-25 to-transparent p-5">
             <div className="absolute right-0 top-0 -mr-6 -mt-6 h-24 w-24 rounded-full bg-pink-100 blur-2xl" />
@@ -517,77 +469,7 @@ export function SourcesView({ onRefresh }: { onRefresh: () => void }) {
               </div>
             )}
           </div>
-        </TabsContent>
-
-        {/* ==================== TAB 2: Manual Upload ==================== */}
-        <TabsContent value="manual" className="mt-4 space-y-6">
-          <Card className="border-gray-200 bg-white p-6">
-            <div className="mb-4">
-              <h3 className="font-semibold text-sm text-gray-900 flex items-center gap-2">
-                <Upload className="h-4 w-4 text-pink-600" /> Paste CSV or JSON
-              </h3>
-              <p className="text-xs text-gray-500 mt-0.5">
-                Paste review data in CSV format. Required columns: text, rating, source, author, title
-              </p>
-            </div>
-
-            <Textarea
-              value={csvText}
-              onChange={(e) => setCsvText(e.target.value)}
-              placeholder="text,rating,source,author,title&#10;Saved 3 anarkalis but size chart was confusing,2,google_play,priya,Size confusion"
-              className="min-h-[200px] font-mono text-xs border-gray-200"
-            />
-
-            <div className="mt-3 flex items-center justify-between">
-              <button
-                onClick={() => setCsvText(SAMPLE_CSV)}
-                className="text-xs text-pink-600 hover:underline"
-              >
-                Load sample CSV
-              </button>
-              <Button
-                onClick={handleUpload}
-                disabled={!csvText.trim() || uploading}
-                className="bg-pink-600 hover:bg-pink-700 text-white gap-2"
-              >
-                {uploading ? <RefreshCw className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />}
-                Upload & Analyze
-              </Button>
-            </div>
-
-            {uploadResult && (
-              <div className="mt-4 grid grid-cols-3 gap-3">
-                <div className="rounded-lg bg-emerald-50 p-3 text-center">
-                  <div className="text-lg font-bold text-emerald-600">{uploadResult.inserted || 0}</div>
-                  <div className="text-[10px] text-gray-500">inserted</div>
-                </div>
-                <div className="rounded-lg bg-amber-50 p-3 text-center">
-                  <div className="text-lg font-bold text-amber-600">{uploadResult.duplicates || 0}</div>
-                  <div className="text-[10px] text-gray-500">duplicates</div>
-                </div>
-                <div className="rounded-lg bg-red-50 p-3 text-center">
-                  <div className="text-lg font-bold text-red-600">{uploadResult.errors || 0}</div>
-                  <div className="text-[10px] text-gray-500">errors</div>
-                </div>
-              </div>
-            )}
-          </Card>
-
-          {/* CSV format guide */}
-          <Card className="border-gray-200 bg-white p-5">
-            <h4 className="font-semibold text-xs text-gray-900 mb-2 flex items-center gap-1.5">
-              <FileText className="h-3.5 w-3.5 text-pink-600" /> CSV Format Guide
-            </h4>
-            <div className="space-y-1.5 text-[11px] text-gray-600">
-              <div><code className="bg-gray-50 px-1.5 py-0.5 rounded text-pink-600">text</code> — The review text (required)</div>
-              <div><code className="bg-gray-50 px-1.5 py-0.5 rounded text-pink-600">rating</code> — 1-5 star rating (optional)</div>
-              <div><code className="bg-gray-50 px-1.5 py-0.5 rounded text-pink-600">source</code> — google_play, app_store, reddit, etc.</div>
-              <div><code className="bg-gray-50 px-1.5 py-0.5 rounded text-pink-600">author</code> — Author name/handle (optional)</div>
-              <div><code className="bg-gray-50 px-1.5 py-0.5 rounded text-pink-600">title</code> — Review title (optional)</div>
-            </div>
-          </Card>
-        </TabsContent>
-      </Tabs>
+      </div>
     </div>
   )
 }
