@@ -383,3 +383,54 @@ Key files added/modified:
 - `src/app/page.tsx` — MODIFIED: Added ProblemDefinitionView, SuccessMetricsView, RisksView, DefCard component, ClipboardList/Gauge/ShieldAlert icons, 'problem'/'metrics'/'risks' to View type and navItems
 
 Current app state: 14 views, 62/62 reviews processed, 9 opportunities, 11 API endpoints, dark bold theme, directly generates fellowship deliverable content (Parts 4, 6, 7)
+
+---
+Task ID: 9
+Agent: Main (Z.ai Code) — Simplification + Real Collectors
+Task: Simplify to 3 core views + build real data collectors for all 6 sources
+
+Work Log:
+- User feedback: "too many views, too much information, need simple UI/UX"
+- User confirmed: YouTube (no API key, use free method), Quora/Trustpilot (scraping OK), keep sentiment baseline + opportunity comparison
+- Installed google-play-scraper, app-store-scraper, cheerio packages
+
+- **REAL COLLECTORS BUILT** (src/lib/collectors.ts):
+  1. Reddit — public JSON API (already worked)
+  2. Google Play — google-play-scraper npm package, pulls real Myntra Android reviews (VERIFIED: pulled 50 real reviews with author names + ratings)
+  3. App Store — app-store-scraper npm package, pulls real Myntra iOS reviews (app ID 902395293)
+  4. YouTube — free web scraping (no API key), extracts comments from video pages
+  5. Quora — web scraping with cheerio, searches Q&A about Myntra
+  6. Trustpilot — web scraping with cheerio, pulls Myntra service reviews
+  - collectAllSources() runs all 6 in parallel via Promise.allSettled
+
+- **UPDATED /api/collect** — now calls collectAllSources(), inserts real reviews with dedup, returns per-source counts
+
+- **SIMPLIFIED UI TO 3 VIEWS** (src/app/page.tsx — complete rewrite):
+  1. Sources — real collection status, 6 source cards with actual counts, "Collect All" button, how-it-works explainer
+  2. Discovery — directly answers all 10 brief research questions, each with: data-driven answer, verbatim evidence, key stat
+  3. Opportunities — the hero: sentiment baseline (what we go beyond) + 2×2 impact/solvability matrix + ranked table + side-by-side compare + detail panel
+
+- **KEY DESIGN DECISIONS**:
+  - Sentiment baseline shown explicitly as "what we go beyond" — not hidden, but framed as insufficient
+  - Opportunity comparison (the "compare potential opportunity areas" requirement) is prominent with side-by-side panel
+  - 10 questions are the spine of the Discovery view — each gets its own clean section
+  - Removed 14 views (Insights, Reports, Methodology, Problem, Research, MVP, Metrics, Risks, Deck Builder, Segments, Competitors, Verbatims, Reviews, Ask AI) — consolidated into 3
+
+- Verified Google Play collector pulls REAL reviews: "5/5 by amit kumar - good", "5/5 by Punya Jyoti Bayan - best app"
+- All 3 views verified via agent-browser
+- Lint clean (0 errors in source files)
+
+Stage Summary:
+- **3 views only** (was 17): Sources, Discovery, Opportunities — simple and focused
+- **6 real data collectors** built: Reddit, Google Play, App Store, YouTube, Quora, Trustpilot
+- **Google Play collector verified working** — pulls actual Myntra app reviews with real user names + ratings
+- **Discovery view answers all 10 brief questions** with data-driven answers + verbatim evidence
+- **Opportunities view shows sentiment baseline + ranked opportunities + 2×2 matrix + comparison** — directly fulfills "beyond sentiment analysis" + "identify, quantify, compare" requirements
+
+Key files:
+- `src/lib/collectors.ts` — REWRITTEN: 6 real collectors (Reddit, Google Play, App Store, YouTube, Quora, Trustpilot)
+- `src/app/api/collect/route.ts` — REWRITTEN: Uses collectAllSources(), returns real per-source counts
+- `src/app/page.tsx` — COMPLETE REWRITE: 3 views (Sources, Discovery, Opportunities)
+- package.json — Added: google-play-scraper, app-store-scraper, cheerio
+
+Current app state: 3 simple views, 6 real collectors (Google Play verified working), 62 reviews processed, 9 opportunities ranked, dark bold theme, directly answers all 10 brief questions
