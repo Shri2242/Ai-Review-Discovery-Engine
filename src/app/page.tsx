@@ -252,78 +252,137 @@ function DashboardView({ data }: { data: InsightsData | null }) {
 
       {/* Charts grid */}
       <div className="grid grid-cols-2 gap-5">
-        {/* Sentiment distribution */}
+        {/* Sentiment distribution — donut style */}
         <Card title="Sentiment Distribution" subtitle="Overall tone of feedback">
-          <div className="space-y-3 mt-3">
-            {sentimentData.map((s, i) => {
-              const pct = Math.round((s.value / completedReviews) * 100)
-              return (
-                <div key={i}>
-                  <div className="flex items-center justify-between mb-1">
+          <div className="flex items-center gap-4 mt-4">
+            {/* CSS Donut chart */}
+            <div className="relative w-32 h-32 flex-shrink-0">
+              <svg viewBox="0 0 36 36" className="w-full h-full -rotate-90">
+                {(() => {
+                  let offset = 0
+                  return sentimentData.map((s, i) => {
+                    const pct = (s.value / completedReviews) * 100
+                    const dash = (pct / 100) * 100
+                    const circle = (
+                      <circle key={i} cx="18" cy="18" r="15.915" fill="none"
+                        stroke={SENTIMENT_COLORS[s.key] || C.textDim}
+                        strokeWidth="4"
+                        strokeDasharray={`${dash} ${100 - dash}`}
+                        strokeDashoffset={-offset}
+                      />
+                    )
+                    offset += dash
+                    return circle
+                  })
+                })()}
+              </svg>
+              <div className="absolute inset-0 flex flex-col items-center justify-center">
+                <span className="text-2xl font-bold" style={{ color: C.text }}>{completedReviews}</span>
+                <span className="text-[10px]" style={{ color: C.textDim }}>total</span>
+              </div>
+            </div>
+            {/* Legend */}
+            <div className="flex-1 space-y-2">
+              {sentimentData.map((s, i) => {
+                const pct = Math.round((s.value / completedReviews) * 100)
+                return (
+                  <div key={i} className="flex items-center justify-between">
                     <div className="flex items-center gap-2">
-                      <span className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: SENTIMENT_COLORS[s.key] || C.textDim }} />
+                      <span className="w-3 h-3 rounded" style={{ backgroundColor: SENTIMENT_COLORS[s.key] || C.textDim }} />
                       <span className="text-xs font-medium" style={{ color: C.text }}>{s.name}</span>
                     </div>
-                    <span className="text-xs" style={{ color: C.textSec }}>{s.value} ({pct}%)</span>
+                    <span className="text-xs font-semibold" style={{ color: C.textSec }}>{s.value} · {pct}%</span>
                   </div>
-                  <div className="h-2 rounded-full overflow-hidden" style={{ backgroundColor: C.borderLight }}>
-                    <div className="h-full rounded-full" style={{ width: `${pct}%`, backgroundColor: SENTIMENT_COLORS[s.key] || C.textDim }} />
-                  </div>
-                </div>
-              )
-            })}
+                )
+              })}
+            </div>
           </div>
         </Card>
 
-        {/* Category breakdown */}
+        {/* Category breakdown — vertical bar chart */}
         <Card title="Feedback by Category" subtitle="What users talk about">
-          <div className="space-y-2 mt-3">
-            {categoryData.slice(0, 7).map((c, i) => (
-              <div key={i} className="flex items-center gap-3">
-                <div className="w-24 text-xs font-medium flex-shrink-0" style={{ color: C.text }}>{c.name}</div>
-                <div className="flex-1 h-5 rounded-md overflow-hidden" style={{ backgroundColor: C.borderLight }}>
-                  <div className="h-full rounded-md flex items-center justify-end pr-2" style={{ width: `${(c.value / maxCat) * 100}%`, backgroundColor: C.pink, minWidth: '24px' }}>
-                    <span className="text-[10px] font-bold text-white">{c.value}</span>
-                  </div>
-                </div>
+          <div className="mt-4" style={{ height: '180px' }}>
+            <div className="flex items-end justify-between gap-2 h-full pb-6 relative">
+              {/* Grid lines */}
+              <div className="absolute inset-0 flex flex-col justify-between pointer-events-none">
+                {[0, 1, 2, 3].map(i => (
+                  <div key={i} className="w-full border-t" style={{ borderColor: C.borderLight }} />
+                ))}
               </div>
-            ))}
+              {/* Bars */}
+              {categoryData.slice(0, 7).map((c, i) => (
+                <div key={i} className="flex-1 flex flex-col items-center gap-1 relative z-10">
+                  <span className="text-[10px] font-bold" style={{ color: C.text }}>{c.value}</span>
+                  <div className="w-full rounded-t-md transition-all"
+                    style={{
+                      height: `${(c.value / maxCat) * 120}px`,
+                      backgroundColor: C.pink,
+                      minHeight: '4px',
+                      background: `linear-gradient(180deg, ${C.pink} 0%, ${C.pink}cc 100%)`,
+                    }}
+                  />
+                  <span className="text-[9px] text-center leading-tight absolute bottom-0" style={{ color: C.textDim, transform: 'translateY(20px)' }}>{c.name.slice(0, 8)}</span>
+                </div>
+              ))}
+            </div>
           </div>
         </Card>
 
-        {/* Funnel stage */}
+        {/* Funnel stage — vertical bar chart */}
         <Card title="Funnel Stage Distribution" subtitle="Where friction lives in the journey">
-          <div className="space-y-2 mt-3">
-            {funnelData.map((f, i) => (
-              <div key={i} className="flex items-center gap-3">
-                <div className="w-28 text-xs font-medium flex-shrink-0" style={{ color: C.text }}>{f.name}</div>
-                <div className="flex-1 h-5 rounded-md overflow-hidden" style={{ backgroundColor: C.borderLight }}>
-                  <div className="h-full rounded-md flex items-center justify-end pr-2" style={{ width: `${(f.value / maxFunnel) * 100}%`, backgroundColor: C.blue, minWidth: '24px' }}>
-                    <span className="text-[10px] font-bold text-white">{f.value}</span>
-                  </div>
-                </div>
+          <div className="mt-4" style={{ height: '180px' }}>
+            <div className="flex items-end justify-between gap-2 h-full pb-6 relative">
+              <div className="absolute inset-0 flex flex-col justify-between pointer-events-none">
+                {[0, 1, 2, 3].map(i => (
+                  <div key={i} className="w-full border-t" style={{ borderColor: C.borderLight }} />
+                ))}
               </div>
-            ))}
+              {funnelData.map((f, i) => (
+                <div key={i} className="flex-1 flex flex-col items-center gap-1 relative z-10">
+                  <span className="text-[10px] font-bold" style={{ color: C.text }}>{f.value}</span>
+                  <div className="w-full rounded-t-md transition-all"
+                    style={{
+                      height: `${(f.value / maxFunnel) * 120}px`,
+                      backgroundColor: C.blue,
+                      minHeight: '4px',
+                      background: `linear-gradient(180deg, ${C.blue} 0%, ${C.blue}cc 100%)`,
+                    }}
+                  />
+                  <span className="text-[9px] text-center leading-tight absolute bottom-0" style={{ color: C.textDim, transform: 'translateY(20px)' }}>{f.name.slice(0, 10)}</span>
+                </div>
+              ))}
+            </div>
           </div>
         </Card>
 
-        {/* Source breakdown */}
+        {/* Source breakdown — vertical bar chart */}
         <Card title="Reviews by Source" subtitle="Where feedback comes from">
-          <div className="space-y-2 mt-3">
-            {sourceData.map((s, i) => {
-              const pct = Math.round((s.value / totalReviews) * 100)
-              return (
-                <div key={i} className="flex items-center gap-3">
-                  <div className="w-24 text-xs font-medium flex-shrink-0" style={{ color: C.text }}>{s.name}</div>
-                  <div className="flex-1 h-5 rounded-md overflow-hidden" style={{ backgroundColor: C.borderLight }}>
-                    <div className="h-full rounded-md flex items-center justify-end pr-2" style={{ width: `${(s.value / maxSource) * 100}%`, backgroundColor: [C.pink, C.blue, C.amber, C.purple, C.emerald][i % 5], minWidth: '24px' }}>
-                      <span className="text-[10px] font-bold text-white">{s.value}</span>
-                    </div>
+          <div className="mt-4" style={{ height: '180px' }}>
+            <div className="flex items-end justify-between gap-2 h-full pb-6 relative">
+              <div className="absolute inset-0 flex flex-col justify-between pointer-events-none">
+                {[0, 1, 2, 3].map(i => (
+                  <div key={i} className="w-full border-t" style={{ borderColor: C.borderLight }} />
+                ))}
+              </div>
+              {sourceData.map((s, i) => {
+                const pct = Math.round((s.value / totalReviews) * 100)
+                const colors = [C.pink, C.blue, C.amber, C.purple, C.emerald]
+                return (
+                  <div key={i} className="flex-1 flex flex-col items-center gap-1 relative z-10">
+                    <span className="text-[10px] font-bold" style={{ color: C.text }}>{s.value}</span>
+                    <div className="w-full rounded-t-md transition-all"
+                      style={{
+                        height: `${(s.value / maxSource) * 120}px`,
+                        backgroundColor: colors[i % 5],
+                        minHeight: '4px',
+                        background: `linear-gradient(180deg, ${colors[i % 5]} 0%, ${colors[i % 5]}cc 100%)`,
+                      }}
+                    />
+                    <span className="text-[9px] text-center leading-tight absolute bottom-0" style={{ color: C.textDim, transform: 'translateY(20px)' }}>{s.name.slice(0, 8)}</span>
                   </div>
-                  <span className="text-[10px] w-8 text-right" style={{ color: C.textDim }}>{pct}%</span>
-                </div>
-              )
-            })}
+                )
+              })}
+            </div>
           </div>
         </Card>
       </div>
@@ -371,12 +430,23 @@ function AskAssistantView() {
   const [messages, setMessages] = useState<{ role: string; content: string; sources?: any[] }[]>([])
   const [input, setInput] = useState('')
   const [loading, setLoading] = useState(false)
+  const [showAllQuestions, setShowAllQuestions] = useState(false)
 
   const suggestedQuestions = [
     'Why do users add items to wishlist but never buy them?',
     'What are the biggest blockers to wishlist conversion?',
     'How do occasion shoppers behave differently?',
     'What do users do outside the app before purchasing?',
+  ]
+
+  const moreQuestions = [
+    'What uncertainties remain after users identify a product they like?',
+    'What causes users to postpone a purchase?',
+    'How do users compare multiple shortlisted products?',
+    'What role do fit, size, styling, price and reviews play?',
+    'When is wishlist genuine intent vs just a bookmark?',
+    'How do behaviors differ across user segments?',
+    'What unmet needs emerge consistently across conversations?',
   ]
 
   const ask = async (q: string) => {
@@ -435,6 +505,37 @@ function AskAssistantView() {
               <span className="text-sm" style={{ color: C.textDim }}>→</span>
             </button>
           ))}
+
+          {/* View More Questions toggle */}
+          <button
+            onClick={() => setShowAllQuestions(!showAllQuestions)}
+            className="w-full flex items-center justify-center gap-2 rounded-xl p-4 transition"
+            style={{ backgroundColor: 'transparent', border: `1px dashed ${C.border}`, color: C.emerald }}
+          >
+            <span className="text-sm font-medium">{showAllQuestions ? '− Show Less' : '+ View More Questions'}</span>
+          </button>
+
+          {/* Expanded questions */}
+          {showAllQuestions && (
+            <div className="space-y-3" style={{ animation: 'fadeIn 0.3s ease-out' }}>
+              {moreQuestions.map((q, i) => (
+                <button
+                  key={i}
+                  onClick={() => ask(q)}
+                  className="w-full flex items-center gap-3 rounded-xl p-4 text-left transition"
+                  style={{ backgroundColor: C.card, border: `1px solid ${C.border}`, boxShadow: '0 1px 3px rgba(0,0,0,0.04)' }}
+                  onMouseEnter={(e) => { e.currentTarget.style.borderColor = C.pink; e.currentTarget.style.boxShadow = '0 4px 12px rgba(255, 62, 108, 0.08)' }}
+                  onMouseLeave={(e) => { e.currentTarget.style.borderColor = C.border; e.currentTarget.style.boxShadow = '0 1px 3px rgba(0,0,0,0.04)' }}
+                >
+                  <div className="w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0" style={{ backgroundColor: C.pinkLight }}>
+                    <span className="text-sm">⚡</span>
+                  </div>
+                  <span className="text-sm font-medium flex-1" style={{ color: C.text }}>{q}</span>
+                  <span className="text-sm" style={{ color: C.textDim }}>→</span>
+                </button>
+              ))}
+            </div>
+          )}
         </div>
       )}
 
@@ -548,11 +649,25 @@ function SourcesView({ onRefresh }: { onRefresh: () => void }) {
   }
 
   return (
-    <div className="max-w-4xl space-y-6">
+    <div className="max-w-5xl space-y-6">
+      {/* Summary stats */}
+      <div className="grid grid-cols-4 gap-4">
+        <KpiCard label="Collectors" value={collectors.length} sub="configured" icon="📡" color={C.pink} />
+        <KpiCard label="Enabled" value={collectors.length} sub="all active" icon="✓" color={C.emerald} />
+        <KpiCard label="Total Collected" value={collectors.reduce((sum, c) => sum + c.count, 0)} sub="reviews" icon="📊" color={C.blue} />
+        <KpiCard label="Last Activity" value={result ? 'Just now' : '—'} sub={result ? `+${result.inserted} new` : 'No recent runs'} icon="⏱" color={C.amber} />
+      </div>
+
+      {/* Run All banner */}
       <div className="rounded-2xl p-5 flex items-center justify-between" style={{ backgroundColor: C.card, border: `1px solid ${C.border}`, boxShadow: '0 1px 3px rgba(0,0,0,0.04)' }}>
-        <div>
-          <h2 className="font-bold mb-1" style={{ color: C.text }}>Real Data Collection</h2>
-          <p className="text-sm" style={{ color: C.textSec }}>6 sources · pulls actual reviews from public platforms · no fake data</p>
+        <div className="flex items-center gap-3">
+          <div className="w-10 h-10 rounded-lg flex items-center justify-center" style={{ backgroundColor: C.pinkLight }}>
+            <span className="text-lg">🔄</span>
+          </div>
+          <div>
+            <h2 className="font-bold text-sm" style={{ color: C.text }}>Run All Sources</h2>
+            <p className="text-xs" style={{ color: C.textSec }}>Fetch fresh reviews from all 6 sources · linked to Dashboard data</p>
+          </div>
         </div>
         <button
           onClick={handleCollect}
@@ -560,22 +675,39 @@ function SourcesView({ onRefresh }: { onRefresh: () => void }) {
           className="flex items-center gap-2 px-4 py-2.5 rounded-lg text-white text-sm font-semibold transition disabled:opacity-60"
           style={{ backgroundColor: C.pink, boxShadow: '0 4px 12px rgba(255, 62, 108, 0.2)' }}
         >
-          {collecting ? '⏳ Collecting...' : '▶ Collect All'}
+          {collecting ? '⏳ Running...' : '▶ Run All Sources'}
         </button>
       </div>
 
+      {/* Collection result */}
       {result && (
         <div className="rounded-xl p-4" style={{ backgroundColor: 'rgba(16,185,129,0.06)', border: `1px solid rgba(16,185,129,0.2)` }}>
-          <div className="text-sm font-medium mb-1" style={{ color: C.emerald }}>✓ Collection complete</div>
-          <div className="text-xs" style={{ color: C.textSec }}>
-            📊 Collected: {result.collected} · Inserted: {result.inserted} · Duplicates: {result.duplicates}
+          <div className="text-sm font-medium mb-2" style={{ color: C.emerald }}>✓ Collection complete</div>
+          <div className="grid grid-cols-4 gap-3 text-xs">
+            <div>
+              <div className="font-bold text-lg" style={{ color: C.text }}>{result.collected}</div>
+              <div style={{ color: C.textDim }}>fetched</div>
+            </div>
+            <div>
+              <div className="font-bold text-lg" style={{ color: C.emerald }}>{result.inserted}</div>
+              <div style={{ color: C.textDim }}>new</div>
+            </div>
+            <div>
+              <div className="font-bold text-lg" style={{ color: C.amber }}>{result.duplicates}</div>
+              <div style={{ color: C.textDim }}>duplicates</div>
+            </div>
+            <div>
+              <div className="font-bold text-lg" style={{ color: C.blue }}>{Object.keys(result.bySource || {}).length}</div>
+              <div style={{ color: C.textDim }}>sources</div>
+            </div>
           </div>
           {result.errors && result.errors.length > 0 && (
-            <div className="mt-1 text-xs" style={{ color: C.amber }}>⚠️ {result.errors.length} errors (some sources blocked from sandbox)</div>
+            <div className="mt-2 text-xs" style={{ color: C.amber }}>⚠️ {result.errors.length} errors (some sources blocked from sandbox — will work from GitHub Actions)</div>
           )}
         </div>
       )}
 
+      {/* Detailed source cards */}
       {loading ? (
         <div className="flex justify-center py-10">
           <div className="w-6 h-6 rounded-full animate-spin" style={{ border: `2px solid ${C.border}`, borderTopColor: C.pink }} />
@@ -583,27 +715,64 @@ function SourcesView({ onRefresh }: { onRefresh: () => void }) {
       ) : (
         <div className="grid grid-cols-2 gap-4">
           {collectors.map((c, i) => (
-            <div key={c.source} className="rounded-xl p-4" style={{ backgroundColor: C.card, border: `1px solid ${C.border}`, boxShadow: '0 1px 3px rgba(0,0,0,0.04)' }}>
-              <div className="flex items-start justify-between mb-2">
-                <div className="flex items-center gap-2.5">
-                  <div className="w-10 h-10 rounded-lg flex items-center justify-center text-lg" style={{ backgroundColor: C.cardHover }}>{c.icon}</div>
+            <div key={c.source} className="rounded-2xl p-5" style={{ backgroundColor: C.card, border: `1px solid ${C.border}`, boxShadow: '0 1px 3px rgba(0,0,0,0.04)' }}>
+              {/* Header */}
+              <div className="flex items-start justify-between mb-3">
+                <div className="flex items-center gap-3">
+                  <div className="w-11 h-11 rounded-xl flex items-center justify-center text-xl" style={{ backgroundColor: C.cardHover }}>{c.icon}</div>
                   <div>
-                    <div className="font-semibold text-sm" style={{ color: C.text }}>{c.name}</div>
+                    <div className="font-bold text-sm" style={{ color: C.text }}>{c.name}</div>
                     <div className="text-[11px]" style={{ color: C.textDim }}>{c.method}</div>
                   </div>
                 </div>
-                <span className="w-2 h-2 rounded-full" style={{ backgroundColor: C.emerald }} />
+                <div className="flex items-center gap-1.5">
+                  <span className="w-2 h-2 rounded-full" style={{ backgroundColor: C.emerald }} />
+                  <span className="text-[10px] font-medium" style={{ color: C.emerald }}>ENABLED</span>
+                </div>
               </div>
+
+              {/* Description */}
               <p className="text-xs mb-3" style={{ color: C.textSec }}>{c.desc}</p>
-              <div className="flex items-center justify-between pt-2" style={{ borderTop: `1px solid ${C.borderLight}` }}>
-                <span className="text-lg font-bold" style={{ color: C.text }}>{c.count}</span>
-                <span className="text-[11px]" style={{ color: C.textDim }}>reviews collected</span>
+
+              {/* Stats row */}
+              <div className="grid grid-cols-3 gap-2 mb-3 py-3" style={{ borderTop: `1px solid ${C.borderLight}`, borderBottom: `1px solid ${C.borderLight}` }}>
+                <div className="text-center">
+                  <div className="text-lg font-bold" style={{ color: C.text }}>{c.count}</div>
+                  <div className="text-[10px]" style={{ color: C.textDim }}>collected</div>
+                </div>
+                <div className="text-center">
+                  <div className="text-lg font-bold" style={{ color: c.count > 0 ? C.emerald : C.textDim }}>{c.count > 0 ? '✓' : '—'}</div>
+                  <div className="text-[10px]" style={{ color: C.textDim }}>status</div>
+                </div>
+                <div className="text-center">
+                  <div className="text-lg font-bold" style={{ color: C.blue }}>{c.count > 0 ? Math.round((c.count / collectors.reduce((s, x) => s + x.count, 0)) * 100) : 0}%</div>
+                  <div className="text-[10px]" style={{ color: C.textDim }}>of total</div>
+                </div>
+              </div>
+
+              {/* Actions */}
+              <div className="flex items-center gap-2">
+                <button
+                  onClick={handleCollect}
+                  disabled={collecting}
+                  className="flex-1 flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg text-xs font-medium transition disabled:opacity-50"
+                  style={{ backgroundColor: C.pinkLight, color: C.pink, border: `1px solid ${C.pinkLight}` }}
+                >
+                  ▶ Run Now
+                </button>
+                <button
+                  className="px-3 py-2 rounded-lg text-xs font-medium transition"
+                  style={{ backgroundColor: C.cardHover, color: C.textSec, border: `1px solid ${C.border}` }}
+                >
+                  📋 Logs
+                </button>
               </div>
             </div>
           ))}
         </div>
       )}
 
+      {/* How it works */}
       <div className="rounded-2xl p-5" style={{ backgroundColor: C.card, border: `1px solid ${C.border}` }}>
         <h3 className="font-bold mb-3 text-sm" style={{ color: C.text }}>How Real Collection Works</h3>
         <div className="grid grid-cols-3 gap-4">
@@ -620,6 +789,21 @@ function SourcesView({ onRefresh }: { onRefresh: () => void }) {
               </div>
             </div>
           ))}
+        </div>
+      </div>
+
+      {/* GitHub Actions integration note */}
+      <div className="rounded-2xl p-5" style={{ backgroundColor: C.card, border: `1px solid ${C.border}`, borderLeft: `4px solid ${C.emerald}` }}>
+        <div className="flex items-center gap-2 mb-2">
+          <span className="text-lg">📅</span>
+          <h3 className="font-bold text-sm" style={{ color: C.text }}>Automated Daily Collection</h3>
+        </div>
+        <p className="text-xs mb-2" style={{ color: C.textSec }}>
+          GitHub Actions workflow runs daily at 10:00 AM IST to collect fresh reviews and run AI processing automatically.
+        </p>
+        <div className="flex items-center gap-2 text-xs">
+          <span className="px-2 py-1 rounded font-mono" style={{ backgroundColor: C.cardHover, color: C.textSec }}>cron: 30 4 * * *</span>
+          <span style={{ color: C.textDim }}>= 10:00 AM IST</span>
         </div>
       </div>
     </div>

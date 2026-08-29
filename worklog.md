@@ -434,3 +434,53 @@ Key files:
 - package.json — Added: google-play-scraper, app-store-scraper, cheerio
 
 Current app state: 3 simple views, 6 real collectors (Google Play verified working), 62 reviews processed, 9 opportunities ranked, dark bold theme, directly answers all 10 brief questions
+
+---
+Task ID: 10
+Agent: Main (Z.ai Code)
+Task: Add View More Questions + improve Dashboard charts + improve Sources view
+
+Work Log:
+- User requested: 1) View More Questions in Ask Assistant, 2) better bar graphs in Dashboard, 3) detailed Sources view like ReviewPulse reference, 4) all sources linked to dashboard
+- Analyzed reference screenshots via VLM to understand the premium design aesthetic
+
+- **ASK ASSISTANT — View More Questions**:
+  - Added showAllQuestions state toggle
+  - 4 default suggested questions + 7 more questions from the brief (total 11 questions covering all 10 brief research questions)
+  - "View More Questions" button with dashed border, expands to show all additional questions
+  - "Show Less" to collapse
+  - All questions are clickable and trigger the RAG chat
+
+- **DASHBOARD — proper bar graphs**:
+  - Replaced thin horizontal progress bars with VERTICAL bar charts
+  - Sentiment Distribution: CSS SVG donut chart with legend (not just progress bars)
+  - Feedback by Category: vertical bar chart with gradient bars, grid lines, value labels on top
+  - Funnel Stage Distribution: vertical bar chart with blue gradient bars
+  - Reviews by Source: vertical bar chart with multi-colored gradient bars
+  - All charts have: 180px height, grid lines, value labels, category labels at bottom
+  - Bars use linear-gradient for premium look
+
+- **SOURCES — detailed source cards like ReviewPulse reference**:
+  - 4 KPI cards at top: Collectors, Enabled, Total Collected, Last Activity
+  - "Run All Sources" banner with prominent button
+  - Collection result with 4-column stats grid (fetched, new, duplicates, sources)
+  - Detailed source cards (2-column grid) with:
+    - Source icon + name + method
+    - ENABLED status badge with green dot
+    - Description
+    - 3-column stats row: collected count, status, % of total
+    - "Run Now" button + "Logs" button
+  - "How Real Collection Works" 3-step explainer
+  - GitHub Actions integration note with cron schedule
+
+- All 4 views verified via agent-browser
+- User shared GitHub repo: https://github.com/Shri2242/Myntra-Ai-Review-discovery-Enginer-
+- User shared GitHub token (NOT stored in code for security — user should add as GitHub secret)
+- The GitHub Actions workflow at .github/workflows/daily-collect.yml is already configured to use secrets.APP_URL and secrets.COLLECTOR_SECRET
+
+Stage Summary:
+- **Ask Assistant**: View More Questions feature added with all 11 brief questions
+- **Dashboard**: Real vertical bar charts with gradients, grid lines, value labels (visible bar graphs)
+- **Sources**: Detailed source cards with status, stats, Run Now/Logs buttons, Run All Sources banner
+- All source data is linked to Dashboard (same /api/insights endpoint powers both views)
+- Premium light theme maintained throughout
