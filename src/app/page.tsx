@@ -10,7 +10,8 @@ import {
   Radio, Github, Calendar, Activity, FileText, Copy,
   TrendingDown, Minus, Share2, Download, Hash, FileDown,
   GitCompare, X, BookOpen, HelpCircle, Keyboard, GitBranch,
-  Workflow, Code, Calculator, Store, Quote, Filter as FilterIcon
+  Workflow, Code, Calculator, Store, Quote, Filter as FilterIcon,
+  ClipboardList, Gauge, ShieldAlert
 } from 'lucide-react'
 import {
   BarChart, Bar, PieChart, Pie, Cell, XAxis, YAxis,
@@ -97,7 +98,7 @@ function prettify(str: string): string {
 // ============================================================================
 // MAIN
 // ============================================================================
-type View = 'dashboard' | 'opportunities' | 'insights' | 'sources' | 'reviews' | 'askai' | 'segments' | 'reports' | 'methodology' | 'competitors' | 'verbatims'
+type View = 'dashboard' | 'opportunities' | 'insights' | 'sources' | 'reviews' | 'askai' | 'segments' | 'reports' | 'methodology' | 'competitors' | 'verbatims' | 'problem' | 'metrics' | 'risks'
 
 export default function Home() {
   const [view, setView] = useState<View>('dashboard')
@@ -137,6 +138,9 @@ export default function Home() {
     { id: 'segments', label: 'Segments', icon: Users, desc: 'User behavior cuts' },
     { id: 'competitors', label: 'Competitors', icon: Store, desc: 'Outside app behavior' },
     { id: 'verbatims', label: 'Verbatims', icon: Quote, desc: 'Quote library' },
+    { id: 'problem', label: 'Problem (P4)', icon: ClipboardList, desc: 'Problem definition' },
+    { id: 'metrics', label: 'Metrics (P6)', icon: Gauge, desc: 'Success metrics' },
+    { id: 'risks', label: 'Risks (P7)', icon: ShieldAlert, desc: 'Risks & mitigation' },
     { id: 'reports', label: 'Reports', icon: FileDown, desc: 'Download report' },
     { id: 'methodology', label: 'Methodology', icon: BookOpen, desc: 'How it works' },
   ]
@@ -248,6 +252,9 @@ export default function Home() {
                 {view === 'methodology' && 'How the discovery engine works — pipeline & scoring'}
                 {view === 'competitors' && 'What users do outside Myntra — competitor mentions'}
                 {view === 'verbatims' && 'Searchable quote library — organized by blocker'}
+                {view === 'problem' && 'Part 4: Problem definition — auto-generated from discovery data'}
+                {view === 'metrics' && 'Part 6: Success metrics — primary, leading, and guardrail'}
+                {view === 'risks' && 'Part 7: Risks & mitigation — for the top opportunity'}
               </p>
             </div>
             {data?.overview && (
@@ -307,6 +314,9 @@ export default function Home() {
                 {view === 'methodology' && <MethodologyView />}
                 {view === 'competitors' && <CompetitorsView />}
                 {view === 'verbatims' && <VerbatimsView />}
+                {view === 'problem' && <ProblemDefinitionView />}
+                {view === 'metrics' && <SuccessMetricsView />}
+                {view === 'risks' && <RisksView />}
               </motion.div>
             </AnimatePresence>
           )}
@@ -2153,6 +2163,270 @@ function VerbatimsView() {
           ))}
         </div>
       )}
+    </div>
+  )
+}
+
+// ============================================================================
+// PROBLEM DEFINITION VIEW (Part 4) — auto-generated from discovery data
+// ============================================================================
+function ProblemDefinitionView() {
+  const [deliverable, setDeliverable] = useState<any>(null)
+  const [loading, setLoading] = useState(true)
+
+  useEffect(() => {
+    fetch('/api/insights/deliverable')
+      .then(r => r.json())
+      .then(json => { setDeliverable(json.deliverable); setLoading(false) })
+      .catch(() => setLoading(false))
+  }, [])
+
+  if (loading) return <div className="flex justify-center py-20"><RefreshCw className="w-8 h-8 animate-spin" style={{ color: C.pink }} /></div>
+  if (!deliverable) return <div className="text-center py-20" style={{ color: C.textDim }}>No data yet.</div>
+
+  const pd = deliverable.problemDefinition
+  const top = deliverable.topOpportunity
+
+  return (
+    <div className="max-w-5xl space-y-6">
+      {/* Header */}
+      <div className="rounded-xl p-5" style={{ background: `linear-gradient(135deg, ${C.card} 0%, ${C.bg} 100%)`, border: `1px solid ${C.border}`, borderLeft: `4px solid ${C.pink}` }}>
+        <div className="flex items-center gap-2 mb-2">
+          <ClipboardList className="w-5 h-5" style={{ color: C.pink }} />
+          <span className="text-xs font-semibold uppercase tracking-wider" style={{ color: C.pink }}>Part 4 — Problem Definition</span>
+        </div>
+        <h2 className="text-xl font-bold mb-2" style={{ color: C.text }}>{top.label}</h2>
+        <p className="text-sm" style={{ color: C.textSec }}>
+          Auto-generated from {top.reviewCount} reviews · Solvability {top.solvability}/10 · Top segment: {top.topSegment ? prettify(top.topSegment.segment) : 'N/A'} ({top.topSegment?.pct}%)
+        </p>
+      </div>
+
+      {/* Evolution flow: Metric → Outcome → Discovery → Research → Problem */}
+      <div className="rounded-xl p-5" style={{ backgroundColor: C.card, border: `1px solid ${C.border}` }}>
+        <h3 className="font-bold mb-3" style={{ color: C.text }}>Thinking Evolution</h3>
+        <div className="flex items-center gap-2 overflow-x-auto pb-2">
+          {pd.evolution.map((stage: any, i: number) => (
+            <div key={i} className="flex items-center gap-2 flex-shrink-0">
+              <div className="rounded-lg p-3" style={{ backgroundColor: C.bg, border: `1px solid ${C.border}`, minWidth: '160px' }}>
+                <div className="text-[10px] font-semibold uppercase tracking-wider mb-1" style={{ color: C.pink }}>{stage.stage}</div>
+                <div className="text-xs" style={{ color: C.textSec }}>{stage.detail}</div>
+              </div>
+              {i < pd.evolution.length - 1 && <ArrowRight className="w-4 h-4 flex-shrink-0" style={{ color: C.textDim }} />}
+            </div>
+          ))}
+        </div>
+      </div>
+
+      {/* Problem definition grid */}
+      <div className="grid grid-cols-2 gap-4">
+        <DefCard label="Target User Segment" content={pd.targetSegment} evidence={pd.segmentEvidence} icon={Users} />
+        <DefCard label="Product Outcome" content={pd.productOutcome} icon={Target} />
+        <DefCard label="Root Cause" content={pd.rootCause} icon={AlertTriangle} fullWidth />
+        <DefCard label="Existing User Workarounds" content={pd.existingWorkarounds.join(' · ')} icon={ExternalLink} fullWidth />
+        <DefCard label="Why It Creates User Value" content={pd.userValue} icon={CheckCircle2} fullWidth />
+        <DefCard label="Why It Makes Business Sense" content={pd.businessValue} icon={TrendingUp} fullWidth />
+      </div>
+
+      {/* Evidence */}
+      {pd.evidence && pd.evidence.length > 0 && (
+        <div className="rounded-xl p-5" style={{ backgroundColor: C.card, border: `1px solid ${C.border}` }}>
+          <h3 className="font-bold mb-3 flex items-center gap-2" style={{ color: C.text }}>
+            <Quote className="w-4 h-4" style={{ color: C.pink }} /> Evidence
+          </h3>
+          <div className="space-y-2">
+            {pd.evidence.map((v: any, i: number) => (
+              <div key={i} className="text-sm rounded-lg p-3" style={{ backgroundColor: C.bg, border: `1px solid ${C.border}` }}>
+                <p className="italic" style={{ color: C.textSec }}>"{v.text}"</p>
+                <span className="text-xs mt-1 inline-block" style={{ color: C.textDim }}>— {v.source}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}
+
+function DefCard({ label, content, evidence, icon: Icon, fullWidth }: { label: string; content: string; evidence?: string; icon: any; fullWidth?: boolean }) {
+  return (
+    <motion.div
+      initial={{ opacity: 0, y: 8 }}
+      animate={{ opacity: 1, y: 0 }}
+      className={`rounded-xl p-5 ${fullWidth ? 'col-span-2' : ''}`}
+      style={{ backgroundColor: C.card, border: `1px solid ${C.border}` }}
+    >
+      <div className="flex items-center gap-2 mb-2">
+        <Icon className="w-4 h-4" style={{ color: C.pink }} />
+        <span className="text-xs font-semibold uppercase tracking-wider" style={{ color: C.textDim }}>{label}</span>
+      </div>
+      <p className="text-sm leading-relaxed" style={{ color: C.textSec }}>{content}</p>
+      {evidence && <p className="text-xs mt-2 pt-2" style={{ borderTop: `1px solid ${C.border}`, color: C.textDim }}>📊 {evidence}</p>}
+    </motion.div>
+  )
+}
+
+// ============================================================================
+// SUCCESS METRICS VIEW (Part 6)
+// ============================================================================
+function SuccessMetricsView() {
+  const [deliverable, setDeliverable] = useState<any>(null)
+  const [loading, setLoading] = useState(true)
+
+  useEffect(() => {
+    fetch('/api/insights/deliverable')
+      .then(r => r.json())
+      .then(json => { setDeliverable(json.deliverable); setLoading(false) })
+      .catch(() => setLoading(false))
+  }, [])
+
+  if (loading) return <div className="flex justify-center py-20"><RefreshCw className="w-8 h-8 animate-spin" style={{ color: C.pink }} /></div>
+  if (!deliverable) return <div className="text-center py-20" style={{ color: C.textDim }}>No data yet.</div>
+
+  const sm = deliverable.successMetrics
+
+  return (
+    <div className="max-w-5xl space-y-6">
+      <div className="rounded-xl p-5" style={{ background: `linear-gradient(135deg, ${C.card} 0%, ${C.bg} 100%)`, border: `1px solid ${C.border}`, borderLeft: `4px solid ${C.pink}` }}>
+        <div className="flex items-center gap-2 mb-2">
+          <Gauge className="w-5 h-5" style={{ color: C.pink }} />
+          <span className="text-xs font-semibold uppercase tracking-wider" style={{ color: C.pink }}>Part 6 — Success Metrics</span>
+        </div>
+        <h2 className="text-xl font-bold mb-1" style={{ color: C.text }}>Define Success</h2>
+        <p className="text-sm" style={{ color: C.textSec }}>Primary metric, leading indicators, and guardrails for the top opportunity</p>
+      </div>
+
+      {/* Primary metric */}
+      <div className="rounded-xl p-6" style={{ background: `linear-gradient(135deg, ${C.pink} 0%, ${C.pinkDim} 100%)` }}>
+        <div className="flex items-center gap-2 mb-2">
+          <Target className="w-5 h-5 text-white" />
+          <span className="text-xs font-semibold uppercase tracking-wider text-white/80">Primary Metric</span>
+        </div>
+        <h3 className="text-xl font-bold text-white mb-2">{sm.primary.name}</h3>
+        <p className="text-sm text-white/90 mb-3">{sm.primary.definition}</p>
+        <div className="flex items-center gap-4 text-xs">
+          <div className="bg-white/15 rounded px-2 py-1 text-white">🎯 Target: {sm.primary.target}</div>
+        </div>
+        <p className="text-xs text-white/70 mt-2">{sm.primary.rationale}</p>
+      </div>
+
+      {/* Leading indicators */}
+      <div className="rounded-xl p-6" style={{ backgroundColor: C.card, border: `1px solid ${C.border}` }}>
+        <h3 className="font-bold mb-1" style={{ color: C.text }}>Leading Indicators</h3>
+        <p className="text-sm mb-4" style={{ color: C.textDim }}>These move first if the solution works</p>
+        <div className="space-y-3">
+          {sm.leading.map((m: any, i: number) => (
+            <motion.div
+              key={i}
+              initial={{ opacity: 0, x: -10 }}
+              animate={{ opacity: 1, x: 0 }}
+              transition={{ delay: i * 0.06 }}
+              className="rounded-lg p-4"
+              style={{ backgroundColor: C.bg, border: `1px solid ${C.border}`, borderLeft: `3px solid ${C.emerald}` }}
+            >
+              <div className="flex items-start justify-between mb-1">
+                <div className="font-semibold text-sm" style={{ color: C.text }}>{m.name}</div>
+                <span className="px-2 py-0.5 rounded-full text-[10px] font-medium" style={{ backgroundColor: 'rgba(16,185,129,0.1)', color: C.emerald }}>{m.target}</span>
+              </div>
+              <div className="text-xs mb-1" style={{ color: C.textSec }}>{m.definition}</div>
+              <div className="text-[11px]" style={{ color: C.textDim }}>💡 {m.rationale}</div>
+            </motion.div>
+          ))}
+        </div>
+      </div>
+
+      {/* Guardrails */}
+      <div className="rounded-xl p-6" style={{ backgroundColor: C.card, border: `1px solid ${C.border}` }}>
+        <h3 className="font-bold mb-1" style={{ color: C.text }}>Guardrail Metrics</h3>
+        <p className="text-sm mb-4" style={{ color: C.textDim }}>These must not move negatively</p>
+        <div className="space-y-3">
+          {sm.guardrails.map((m: any, i: number) => (
+            <motion.div
+              key={i}
+              initial={{ opacity: 0, x: -10 }}
+              animate={{ opacity: 1, x: 0 }}
+              transition={{ delay: i * 0.06 }}
+              className="rounded-lg p-4"
+              style={{ backgroundColor: C.bg, border: `1px solid ${C.border}`, borderLeft: `3px solid ${C.amber}` }}
+            >
+              <div className="flex items-start justify-between mb-1">
+                <div className="font-semibold text-sm" style={{ color: C.text }}>{m.name}</div>
+                <span className="px-2 py-0.5 rounded-full text-[10px] font-medium" style={{ backgroundColor: 'rgba(245,158,11,0.1)', color: C.amber }}>{m.threshold}</span>
+              </div>
+              <div className="text-xs mb-1" style={{ color: C.textSec }}>{m.definition}</div>
+              <div className="text-[11px]" style={{ color: C.textDim }}>⚠️ {m.rationale}</div>
+            </motion.div>
+          ))}
+        </div>
+      </div>
+    </div>
+  )
+}
+
+// ============================================================================
+// RISKS & MITIGATION VIEW (Part 7)
+// ============================================================================
+function RisksView() {
+  const [deliverable, setDeliverable] = useState<any>(null)
+  const [loading, setLoading] = useState(true)
+
+  useEffect(() => {
+    fetch('/api/insights/deliverable')
+      .then(r => r.json())
+      .then(json => { setDeliverable(json.deliverable); setLoading(false) })
+      .catch(() => setLoading(false))
+  }, [])
+
+  if (loading) return <div className="flex justify-center py-20"><RefreshCw className="w-8 h-8 animate-spin" style={{ color: C.pink }} /></div>
+  if (!deliverable) return <div className="text-center py-20" style={{ color: C.textDim }}>No data yet.</div>
+
+  const risks = deliverable.risks
+  const impactColor: Record<string, string> = { High: C.red, Medium: C.amber, Low: C.emerald }
+
+  return (
+    <div className="max-w-5xl space-y-6">
+      <div className="rounded-xl p-5" style={{ background: `linear-gradient(135deg, ${C.card} 0%, ${C.bg} 100%)`, border: `1px solid ${C.border}`, borderLeft: `4px solid ${C.pink}` }}>
+        <div className="flex items-center gap-2 mb-2">
+          <ShieldAlert className="w-5 h-5" style={{ color: C.pink }} />
+          <span className="text-xs font-semibold uppercase tracking-wider" style={{ color: C.pink }}>Part 7 — Risks & Mitigation</span>
+        </div>
+        <h2 className="text-xl font-bold mb-1" style={{ color: C.text }}>Why This Might Fail</h2>
+        <p className="text-sm" style={{ color: C.textSec }}>{risks.length} risks identified for the top opportunity: {deliverable.topOpportunity.label}</p>
+      </div>
+
+      <div className="space-y-4">
+        {risks.map((r: any, i: number) => (
+          <motion.div
+            key={i}
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ delay: i * 0.06 }}
+            className="rounded-xl p-5"
+            style={{ backgroundColor: C.card, border: `1px solid ${C.border}` }}
+          >
+            <div className="flex items-start justify-between mb-3">
+              <div className="flex items-center gap-2">
+                <span className="w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold" style={{ backgroundColor: C.pinkGlow, color: C.pink }}>{i + 1}</span>
+                <h3 className="font-semibold text-sm" style={{ color: C.text }}>{r.risk}</h3>
+              </div>
+              <div className="flex items-center gap-1.5">
+                <span className="px-2 py-0.5 rounded-full text-[10px] font-medium" style={{ backgroundColor: (impactColor[r.impact] || C.textDim) + '20', color: impactColor[r.impact] || C.textDim }}>
+                  Impact: {r.impact}
+                </span>
+                <span className="px-2 py-0.5 rounded-full text-[10px] font-medium" style={{ backgroundColor: (impactColor[r.likelihood] || C.textDim) + '20', color: impactColor[r.likelihood] || C.textDim }}>
+                  Likelihood: {r.likelihood}
+                </span>
+              </div>
+            </div>
+            <div className="mb-3 text-xs" style={{ color: C.textSec }}>
+              <span className="font-semibold" style={{ color: C.textDim }}>Why it matters: </span>{r.why}
+            </div>
+            <div className="rounded-lg p-3" style={{ backgroundColor: C.bg, border: `1px solid ${C.border}`, borderLeft: `3px solid ${C.emerald}` }}>
+              <div className="text-[10px] font-semibold uppercase tracking-wider mb-1" style={{ color: C.emerald }}>Mitigation</div>
+              <div className="text-xs leading-relaxed" style={{ color: C.textSec }}>{r.mitigation}</div>
+            </div>
+          </motion.div>
+        ))}
+      </div>
     </div>
   )
 }

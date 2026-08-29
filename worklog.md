@@ -326,3 +326,60 @@ Key files added/modified:
 - `src/app/page.tsx` — MODIFIED: Added CompetitorsView, VerbatimsView, Funnel chart on Dashboard, Store/Quote icons, 'competitors'/'verbatims' to View type and navItems
 
 Current app state: 11 views, 62/62 reviews processed, 9 opportunities, 10 API endpoints, dark bold theme with funnel chart, competitor tracking, and verbatim library
+
+---
+Task ID: 7
+Agent: Main (Z.ai Code) — Auto-review cron (round 5)
+Task: QA testing + Problem Definition (P4) + Success Metrics (P6) + Risks (P7) views
+
+Work Log:
+- Read worklog.md to understand prior progress (Tasks 1-6 completed, 11 views, 62/62 reviews processed)
+- Performed QA testing via agent-browser across all 11 views — all rendering correctly
+- All APIs returning 200, no errors in dev log
+- App is stable, so focused on building the 3 remaining fellowship deliverable views (Parts 4, 6, 7)
+
+- **NEW API: /api/insights/deliverable** — auto-generates Parts 4, 6, 7 from discovery data
+  - Identifies top opportunity (by blocker frequency) and top segment
+  - Generates Problem Definition (Part 4): target segment, product outcome, root cause, existing workarounds, user value, business value, evidence, evolution flow
+  - Generates Success Metrics (Part 6): primary metric, 4 leading indicators, 4 guardrails — each with definition, rationale, target/threshold
+  - Generates Risks (Part 7): 6 risks with impact, likelihood, why it matters, mitigation plan
+  - All content is dynamically generated from the actual review data, not static
+
+- **NEW VIEW: Problem Definition (Part 4)** — 10th nav item
+  - Gradient header with top opportunity label + metadata
+  - Thinking Evolution flow: 5-stage horizontal flow (Business Metric → Product Outcome → AI Discovery → Primary Research → Problem Definition) with arrows
+  - 6 definition cards in a grid: Target User Segment (with evidence), Product Outcome, Root Cause, Existing Workarounds, User Value, Business Value
+  - Evidence section with verbatim quotes
+  - DefCard helper component with icon, label, content, and optional evidence
+
+- **NEW VIEW: Success Metrics (Part 6)** — 11th nav item
+  - Gradient header
+  - Primary metric banner (pink gradient) with definition, target, rationale
+  - 4 Leading Indicators (emerald left-border): Decision Rate, Wishlist Revisit Rate, Confidence Feature Engagement, Time-to-Decision — each with definition, target, rationale
+  - 4 Guardrail Metrics (amber left-border): Returns Rate, Cancellation Rate, Wishlist Deletion Rate, Notification Unsubscribe Rate — each with definition, threshold, rationale
+
+- **NEW VIEW: Risks & Mitigation (Part 7)** — 12th nav item
+  - Gradient header with risk count + top opportunity
+  - 6 risk cards, each with:
+    - Numbered badge + risk title
+    - Impact + Likelihood badges (color-coded: High=red, Medium=amber, Low=emerald)
+    - "Why it matters" explanation
+    - Mitigation plan in a green-bordered box
+  - Risks include: wrong AI guidance, pushy perception, low adoption, privacy concerns, taste flattening, seasonality confounds
+
+- All 14 views verified via agent-browser
+- All 3 new views render correctly with auto-generated content from the deliverable API
+
+Stage Summary:
+- **14 views total** (was 11): Dashboard, Opportunities, Insights, Sources, Reviews, Ask AI, Segments, Competitors, Verbatims, Problem (P4), Metrics (P6), Risks (P7), Reports, Methodology
+- **Problem Definition view** auto-generates Part 4 content from discovery data
+- **Success Metrics view** auto-generates Part 6 content (primary + 4 leading + 4 guardrails)
+- **Risks view** auto-generates Part 7 content (6 risks with mitigations)
+- **1 new API endpoint**: /api/insights/deliverable
+- The app now directly generates content for Parts 4, 6, and 7 of the fellowship deliverable from the actual review data
+
+Key files added/modified:
+- `src/app/api/insights/deliverable/route.ts` — NEW: Auto-generates Parts 4, 6, 7 content
+- `src/app/page.tsx` — MODIFIED: Added ProblemDefinitionView, SuccessMetricsView, RisksView, DefCard component, ClipboardList/Gauge/ShieldAlert icons, 'problem'/'metrics'/'risks' to View type and navItems
+
+Current app state: 14 views, 62/62 reviews processed, 9 opportunities, 11 API endpoints, dark bold theme, directly generates fellowship deliverable content (Parts 4, 6, 7)
