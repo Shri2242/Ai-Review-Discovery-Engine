@@ -623,15 +623,23 @@ function SourcesView({ onRefresh }: { onRefresh: () => void }) {
   const [collecting, setCollecting] = useState(false)
   const [result, setResult] = useState<any>(null)
   const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
 
   const fetchSources = useCallback(async () => {
     setLoading(true)
+    setError(null)
     try {
-      const res = await fetch('/api/collect')
+      const res = await fetch('/api/collect', { cache: 'no-store' })
+      if (!res.ok) throw new Error(`HTTP ${res.status}`)
       const json = await res.json()
       setCollectors(json.collectors || [])
-    } catch (e) { console.error(e) }
-    finally { setLoading(false) }
+    } catch (e: any) {
+      console.error('Sources fetch error:', e)
+      setError(e.message || 'Failed to load sources')
+      // Don't crash — keep showing whatever we have
+    } finally {
+      setLoading(false)
+    }
   }, [])
 
   useEffect(() => { fetchSources() }, [fetchSources])
@@ -640,12 +648,17 @@ function SourcesView({ onRefresh }: { onRefresh: () => void }) {
     setCollecting(true)
     try {
       const res = await fetch('/api/collect', { method: 'POST' })
+      if (!res.ok) throw new Error(`HTTP ${res.status}`)
       const json = await res.json()
       setResult(json)
       await fetchSources()
       onRefresh()
-    } catch (e) { console.error(e) }
-    finally { setCollecting(false) }
+    } catch (e: any) {
+      console.error('Collect error:', e)
+      setResult({ success: false, error: e.message || 'Collection failed', collected: 0, inserted: 0, duplicates: 0, bySource: {}, errors: [e.message] })
+    } finally {
+      setCollecting(false)
+    }
   }
 
   return (
@@ -707,6 +720,22 @@ function SourcesView({ onRefresh }: { onRefresh: () => void }) {
         </div>
       )}
 
+      {/* Error state */}
+      {error && !loading && collectors.length === 0 && (
+        <div className="rounded-2xl p-8 text-center" style={{ backgroundColor: C.card, border: `1px solid ${C.border}` }}>
+          <div className="text-3xl mb-3">⚠️</div>
+          <div className="text-sm font-medium mb-1" style={{ color: C.text }}>Failed to load sources</div>
+          <div className="text-xs mb-4" style={{ color: C.textDim }}>{error}</div>
+          <button
+            onClick={fetchSources}
+            className="px-4 py-2 rounded-lg text-white text-sm font-medium"
+            style={{ backgroundColor: C.pink }}
+          >
+            🔄 Retry
+          </button>
+        </div>
+      )}
+
       {/* Detailed source cards */}
       {loading ? (
         <div className="flex justify-center py-10">
@@ -714,61 +743,76 @@ function SourcesView({ onRefresh }: { onRefresh: () => void }) {
         </div>
       ) : (
         <div className="grid grid-cols-2 gap-4">
-          {collectors.map((c, i) => (
-            <div key={c.source} className="rounded-2xl p-5" style={{ backgroundColor: C.card, border: `1px solid ${C.border}`, boxShadow: '0 1px 3px rgba(0,0,0,0.04)' }}>
-              {/* Header */}
-              <div className="flex items-start justify-between mb-3">
-                <div className="flex items-center gap-3">
-                  <div className="w-11 h-11 rounded-xl flex items-center justify-center text-xl" style={{ backgroundColor: C.cardHover }}>{c.icon}</div>
-                  <div>
-                    <div className="font-bold text-sm" style={{ color: C.text }}>{c.name}</div>
-                    <div className="text-[11px]" style={{ color: C.textDim }}>{c.method}</div>
+          {collectors.map((c, i) => {
+            const hasData = c.count > 0
+            const lastRunStatus = hasData ? 'SUCCESS' : 'PENDING'
+            const lastRunColor = hasData ? C.emerald : C.amber
+            const schedule = 'Daily · 10 AM IST'
+            return (
+              <div key={c.source} className="rounded-2xl p-5" style={{ backgroundColor: C.card, border: `1px solid ${C.border}`, boxShadow: '0 1px 3px rgba(0,0,0,0.04)' }}>
+                {/* Header */}
+                <div className="flex items-start justify-between mb-3">
+                  <div className="flex items-center gap-3">
+                    <div className="w-11 h-11 rounded-xl flex items-center justify-center text-xl" style={{ backgroundColor: C.cardHover }}>{c.icon}</div>
+                    <div>
+                      <div className="font-bold text-sm" style={{ color: C.text }}>{c.name}</div>
+                      <div className="text-[11px]" style={{ color: C.textDim }}>{c.method}</div>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    <span className="w-2 h-2 rounded-full" style={{ backgroundColor: C.emerald }} />
+                    <span className="text-[10px] font-medium" style={{ color: C.emerald }}>ENABLED</span>
                   </div>
                 </div>
-                <div className="flex items-center gap-1.5">
-                  <span className="w-2 h-2 rounded-full" style={{ backgroundColor: C.emerald }} />
-                  <span className="text-[10px] font-medium" style={{ color: C.emerald }}>ENABLED</span>
+
+                {/* Description */}
+                <p className="text-xs mb-3" style={{ color: C.textSec }}>{c.desc}</p>
+
+                {/* Last run status */}
+                <div className="flex items-center justify-between mb-3 py-2 px-3 rounded-lg" style={{ backgroundColor: C.cardHover }}>
+                  <div className="flex items-center gap-2">
+                    <span className="w-1.5 h-1.5 rounded-full" style={{ backgroundColor: lastRunColor }} />
+                    <span className="text-[11px] font-medium" style={{ color: lastRunColor }}>{lastRunStatus}</span>
+                  </div>
+                  <span className="text-[11px]" style={{ color: C.textDim }}>{hasData ? `${c.count} fetched` : 'Not run yet'}</span>
+                </div>
+
+                {/* Stats row */}
+                <div className="grid grid-cols-3 gap-2 mb-3 py-3" style={{ borderTop: `1px solid ${C.borderLight}`, borderBottom: `1px solid ${C.borderLight}` }}>
+                  <div className="text-center">
+                    <div className="text-lg font-bold" style={{ color: C.text }}>{c.count}</div>
+                    <div className="text-[10px]" style={{ color: C.textDim }}>collected</div>
+                  </div>
+                  <div className="text-center">
+                    <div className="text-[11px] font-medium" style={{ color: C.textSec }}>{schedule}</div>
+                    <div className="text-[10px]" style={{ color: C.textDim }}>schedule</div>
+                  </div>
+                  <div className="text-center">
+                    <div className="text-lg font-bold" style={{ color: C.blue }}>{hasData ? Math.round((c.count / Math.max(collectors.reduce((s, x) => s + x.count, 0), 1)) * 100) : 0}%</div>
+                    <div className="text-[10px]" style={{ color: C.textDim }}>of total</div>
+                  </div>
+                </div>
+
+                {/* Actions */}
+                <div className="flex items-center gap-2">
+                  <button
+                    onClick={handleCollect}
+                    disabled={collecting}
+                    className="flex-1 flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg text-xs font-medium transition disabled:opacity-50"
+                    style={{ backgroundColor: C.pinkLight, color: C.pink }}
+                  >
+                    ▶ Run Now
+                  </button>
+                  <button
+                    className="px-3 py-2 rounded-lg text-xs font-medium transition"
+                    style={{ backgroundColor: C.cardHover, color: C.textSec, border: `1px solid ${C.border}` }}
+                  >
+                    📋 Logs
+                  </button>
                 </div>
               </div>
-
-              {/* Description */}
-              <p className="text-xs mb-3" style={{ color: C.textSec }}>{c.desc}</p>
-
-              {/* Stats row */}
-              <div className="grid grid-cols-3 gap-2 mb-3 py-3" style={{ borderTop: `1px solid ${C.borderLight}`, borderBottom: `1px solid ${C.borderLight}` }}>
-                <div className="text-center">
-                  <div className="text-lg font-bold" style={{ color: C.text }}>{c.count}</div>
-                  <div className="text-[10px]" style={{ color: C.textDim }}>collected</div>
-                </div>
-                <div className="text-center">
-                  <div className="text-lg font-bold" style={{ color: c.count > 0 ? C.emerald : C.textDim }}>{c.count > 0 ? '✓' : '—'}</div>
-                  <div className="text-[10px]" style={{ color: C.textDim }}>status</div>
-                </div>
-                <div className="text-center">
-                  <div className="text-lg font-bold" style={{ color: C.blue }}>{c.count > 0 ? Math.round((c.count / collectors.reduce((s, x) => s + x.count, 0)) * 100) : 0}%</div>
-                  <div className="text-[10px]" style={{ color: C.textDim }}>of total</div>
-                </div>
-              </div>
-
-              {/* Actions */}
-              <div className="flex items-center gap-2">
-                <button
-                  onClick={handleCollect}
-                  disabled={collecting}
-                  className="flex-1 flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg text-xs font-medium transition disabled:opacity-50"
-                  style={{ backgroundColor: C.pinkLight, color: C.pink, border: `1px solid ${C.pinkLight}` }}
-                >
-                  ▶ Run Now
-                </button>
-                <button
-                  className="px-3 py-2 rounded-lg text-xs font-medium transition"
-                  style={{ backgroundColor: C.cardHover, color: C.textSec, border: `1px solid ${C.border}` }}
-                >
-                  📋 Logs
-                </button>
-              </div>
-            </div>
-          ))}
+            )
+          })}
         </div>
       )}
 
