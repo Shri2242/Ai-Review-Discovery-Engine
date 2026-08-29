@@ -137,3 +137,70 @@ Key files added/modified:
 - `src/app/page.tsx` — MODIFIED: Added InsightsView (7th view), trend chart, export buttons, framer-motion animations, TrendCard component
 
 Current app state: 7 views, 62/62 reviews processed, 9 opportunities, 4 API endpoints, dark bold theme with animations
+
+---
+Task ID: 4
+Agent: Main (Z.ai Code) — Auto-review cron (round 2)
+Task: QA testing + new features (Reports view, Reviews search, Compare mode, keyboard shortcuts)
+
+Work Log:
+- Read worklog.md to understand prior progress (Tasks 1-3 completed, 7 views, 62/62 reviews processed)
+- Performed QA testing via agent-browser across all 7 views — all rendering correctly, no errors
+- All APIs returning 200: /api/insights, /api/insights/trend, /api/insights/summary, /api/reviews, /api/chat, /api/collect, /api/process
+- App is stable, so focused on adding high-value new features for the PM fellowship deliverable
+
+- **NEW FEATURE: Reports view** (8th nav item) — generates a comprehensive PM fellowship report
+  - Built /api/reports endpoint that produces a 7,000+ char markdown report with 8 sections:
+    1. Executive Summary (auto-generated from top blocker + sentiment + bookmark rate)
+    2. Business Metric Decomposition (funnel mapping)
+    3. Discovery Engine Findings (sentiment + ranked blockers with verbatims)
+    4. User Workaround Patterns (categorized)
+    5. Intent Type Analysis (genuine vs bookmark)
+    6. Segment Insights
+    7. Methodology (how the engine works)
+    8. Recommended Next Steps (PM action items)
+  - ReportsView UI with: report preview (scrollable monospace), Copy MD button, Download .md button (actual file download via Blob), quick stats grid, sections overview grid
+  - Directly supports the PM fellowship deck deliverable requirement
+
+- **NEW FEATURE: Reviews search** — added full-text search to Reviews view
+  - Search input with search icon, placeholder, clear button
+  - Searches across reviewText, title, category, blockerType, summary
+  - "/" keyboard shortcut to focus the search input
+  - Empty state with icon and "Clear search" button when no results
+  - Real-time filtering as you type
+
+- **NEW FEATURE: Compare mode** in Opportunities — side-by-side comparison
+  - "Compare" toggle button in the intro card
+  - Click up to 2 opportunities in compare mode (checkboxes replace rank numbers)
+  - Side-by-side panel appears showing 9 attributes: Composite Score, Solvability, Review Count, Frequency, Funnel Specificity, Cross-Source, Metric Relevance, Top Segment, Category
+  - Each metric has a progress bar, winner highlighted in pink with ★
+  - Animated entry, exit button to close
+  - CompareRow helper component for consistent rendering
+
+- **NEW FEATURE: Keyboard shortcuts** — power user navigation
+  - Press 1-8 to switch between the 8 views (Dashboard, Opportunities, Insights, Sources, Reviews, Ask AI, Segments, Reports)
+  - Press "/" to focus the Reviews search input
+  - Shortcuts disabled when typing in input/textarea
+
+- **STYLING IMPROVEMENTS**:
+  - Reports view has animated entrance (framer-motion)
+  - Compare panel has animated entry with y-offset
+  - Search input has focus ring and clear button
+  - Empty states with icons (Search icon for no results)
+  - Better hover states on table rows in compare mode
+  - Winner indicators (★) in pink for compare metrics
+
+Stage Summary:
+- **8 views total** (was 7): Dashboard, Opportunities, Insights, Sources, Reviews, Ask AI, Segments, Reports
+- **Reports view** generates downloadable PM fellowship report (markdown) — directly supports deliverable
+- **Reviews search** with real-time filtering across 5 fields + "/" shortcut
+- **Compare mode** for side-by-side opportunity comparison with winner indicators
+- **Keyboard shortcuts** (1-8 for views, / for search) for power user navigation
+- All 8 views verified via agent-browser
+- Lint clean (0 errors in my source files; 7 errors all in uploaded reference project)
+
+Key files added/modified:
+- `src/app/api/reports/route.ts` — NEW: Comprehensive report generator (8 sections, markdown output)
+- `src/app/page.tsx` — MODIFIED: Added ReportsView (8th view), Reviews search, Compare mode, keyboard shortcuts, CompareRow component, useRef import
+
+Current app state: 8 views, 62/62 reviews processed, 9 opportunities, 7 API endpoints, dark bold theme with animations + keyboard shortcuts

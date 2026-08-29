@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect, useCallback, useRef } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import {
   LayoutDashboard, Target, MessageSquare, Users, Sparkles,
@@ -8,7 +8,8 @@ import {
   ArrowRight, RefreshCw, ExternalLink, ChevronRight,
   CheckCircle2, Clock, Database, Filter, Plus, Play,
   Radio, Github, Calendar, Activity, FileText, Copy,
-  TrendingDown, Minus, Share2, Download, Hash
+  TrendingDown, Minus, Share2, Download, Hash, FileDown,
+  GitCompare, X
 } from 'lucide-react'
 import {
   BarChart, Bar, PieChart, Pie, Cell, XAxis, YAxis,
@@ -95,7 +96,7 @@ function prettify(str: string): string {
 // ============================================================================
 // MAIN
 // ============================================================================
-type View = 'dashboard' | 'opportunities' | 'insights' | 'sources' | 'reviews' | 'askai' | 'segments'
+type View = 'dashboard' | 'opportunities' | 'insights' | 'sources' | 'reviews' | 'askai' | 'segments' | 'reports'
 
 export default function Home() {
   const [view, setView] = useState<View>('dashboard')
@@ -132,7 +133,22 @@ export default function Home() {
     { id: 'reviews', label: 'Reviews', icon: MessageSquare, desc: 'Explore feedback' },
     { id: 'askai', label: 'Ask AI', icon: Sparkles, desc: 'Chat with data' },
     { id: 'segments', label: 'Segments', icon: Users, desc: 'User behavior cuts' },
+    { id: 'reports', label: 'Reports', icon: FileDown, desc: 'Download report' },
   ]
+
+  // Keyboard shortcuts: 1-8 to switch views
+  useEffect(() => {
+    const handler = (e: KeyboardEvent) => {
+      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return
+      const key = e.key
+      const idx = parseInt(key) - 1
+      if (idx >= 0 && idx < navItems.length) {
+        setView(navItems[idx].id)
+      }
+    }
+    window.addEventListener('keydown', handler)
+    return () => window.removeEventListener('keydown', handler)
+  }, [])
 
   return (
     <div className="min-h-screen flex" style={{ backgroundColor: C.bg }}>
@@ -214,6 +230,7 @@ export default function Home() {
                 {view === 'reviews' && 'Explore individual reviews with AI-extracted insights'}
                 {view === 'askai' && 'Ask questions about the feedback — powered by RAG'}
                 {view === 'segments' && 'How behaviors differ across user segments'}
+                {view === 'reports' && 'Generate and download PM fellowship report'}
               </p>
             </div>
             {data?.overview && (
@@ -259,6 +276,7 @@ export default function Home() {
                 {view === 'reviews' && <ReviewsView />}
                 {view === 'askai' && <AskAIView />}
                 {view === 'segments' && <SegmentsView data={data} />}
+                {view === 'reports' && <ReportsView />}
               </motion.div>
             </AnimatePresence>
           )}
@@ -444,6 +462,8 @@ function DashboardView({ data }: { data: InsightsData | null }) {
 function OpportunitiesView({ data }: { data: InsightsData | null }) {
   const [selected, setSelected] = useState<Opportunity | null>(null)
   const [copied, setCopied] = useState(false)
+  const [compareMode, setCompareMode] = useState(false)
+  const [compareSelection, setCompareSelection] = useState<string[]>([])
   if (!data || data.opportunities.length === 0)
     return <div className="text-center py-20" style={{ color: C.textDim }}>No opportunities yet. Run the AI pipeline.</div>
 
@@ -456,22 +476,46 @@ function OpportunitiesView({ data }: { data: InsightsData | null }) {
     setTimeout(() => setCopied(false), 2000)
   }
 
+  const toggleCompare = (blocker: string) => {
+    setCompareSelection(prev => {
+      if (prev.includes(blocker)) return prev.filter(b => b !== blocker)
+      if (prev.length >= 2) return [prev[1], blocker]
+      return [...prev, blocker]
+    })
+  }
+
+  const compareOpps = compareSelection.map(b => data.opportunities.find(o => o.blockerType === b)).filter(Boolean) as Opportunity[]
+
   return (
     <div className="space-y-6 max-w-6xl">
       {/* Intro */}
       <div className="rounded-xl p-5" style={{ backgroundColor: C.card, border: `1px solid ${C.border}` }}>
-        <div className="flex items-start gap-3">
-          <div className="w-10 h-10 rounded-lg flex items-center justify-center flex-shrink-0" style={{ backgroundColor: C.pinkGlow }}>
-            <Lightbulb className="w-5 h-5" style={{ color: C.pink }} />
+        <div className="flex items-start justify-between gap-3">
+          <div className="flex items-start gap-3">
+            <div className="w-10 h-10 rounded-lg flex items-center justify-center flex-shrink-0" style={{ backgroundColor: C.pinkGlow }}>
+              <Lightbulb className="w-5 h-5" style={{ color: C.pink }} />
+            </div>
+            <div>
+              <h2 className="font-bold mb-1" style={{ color: C.text }}>Beyond Sentiment — Opportunity Ranking</h2>
+              <p className="text-sm leading-relaxed" style={{ color: C.textSec }}>
+                Each opportunity is scored on a composite of <strong style={{ color: C.text }}>frequency</strong>, <strong style={{ color: C.text }}>funnel specificity</strong>,
+                <strong style={{ color: C.text }}> cross-source corroboration</strong>, and <strong style={{ color: C.text }}>metric relevance</strong> — then plotted by
+                impact vs. solvability without monetary incentives.
+              </p>
+            </div>
           </div>
-          <div>
-            <h2 className="font-bold mb-1" style={{ color: C.text }}>Beyond Sentiment — Opportunity Ranking</h2>
-            <p className="text-sm leading-relaxed" style={{ color: C.textSec }}>
-              Each opportunity is scored on a composite of <strong style={{ color: C.text }}>frequency</strong>, <strong style={{ color: C.text }}>funnel specificity</strong>,
-              <strong style={{ color: C.text }}> cross-source corroboration</strong>, and <strong style={{ color: C.text }}>metric relevance</strong> — then plotted by
-              impact vs. solvability without monetary incentives.
-            </p>
-          </div>
+          <button
+            onClick={() => { setCompareMode(!compareMode); setCompareSelection([]) }}
+            className="flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-medium transition flex-shrink-0"
+            style={{
+              backgroundColor: compareMode ? C.pink : C.bg,
+              color: compareMode ? '#fff' : C.textSec,
+              border: `1px solid ${compareMode ? C.pink : C.border}`,
+            }}
+          >
+            <GitCompare className="w-3.5 h-3.5" />
+            {compareMode ? 'Exit Compare' : 'Compare'}
+          </button>
         </div>
       </div>
 
@@ -530,20 +574,40 @@ function OpportunitiesView({ data }: { data: InsightsData | null }) {
             </thead>
             <tbody>
               {data.opportunities.map((opp, i) => (
-                <tr key={opp.blockerType} onClick={() => setSelected(opp)}
+                <tr key={opp.blockerType}
+                  onClick={() => compareMode ? toggleCompare(opp.blockerType) : setSelected(opp)}
                   className="cursor-pointer transition"
                   style={{
                     borderTop: `1px solid ${C.border}`,
-                    backgroundColor: selected?.blockerType === opp.blockerType ? C.pinkGlow : 'transparent',
+                    backgroundColor: compareMode
+                      ? (compareSelection.includes(opp.blockerType) ? C.pinkGlow : 'transparent')
+                      : (selected?.blockerType === opp.blockerType ? C.pinkGlow : 'transparent'),
                   }}
-                  onMouseEnter={(e) => { if (selected?.blockerType !== opp.blockerType) e.currentTarget.style.backgroundColor = C.cardHover }}
-                  onMouseLeave={(e) => { if (selected?.blockerType !== opp.blockerType) e.currentTarget.style.backgroundColor = 'transparent' }}
+                  onMouseEnter={(e) => {
+                    const isActive = compareMode ? compareSelection.includes(opp.blockerType) : selected?.blockerType === opp.blockerType
+                    if (!isActive) e.currentTarget.style.backgroundColor = C.cardHover
+                  }}
+                  onMouseLeave={(e) => {
+                    const isActive = compareMode ? compareSelection.includes(opp.blockerType) : selected?.blockerType === opp.blockerType
+                    if (!isActive) e.currentTarget.style.backgroundColor = 'transparent'
+                  }}
                 >
                   <td className="px-5 py-4">
-                    <span className="inline-flex items-center justify-center w-7 h-7 rounded-full text-xs font-bold"
-                      style={{ backgroundColor: i === 0 ? C.pink : i < 3 ? C.pinkGlow : C.border, color: i === 0 ? '#fff' : i < 3 ? C.pink : C.textSec }}>
-                      {i + 1}
-                    </span>
+                    {compareMode ? (
+                      <span className="inline-flex items-center justify-center w-7 h-7 rounded-full text-xs font-bold border-2 transition"
+                        style={{
+                          backgroundColor: compareSelection.includes(opp.blockerType) ? C.pink : 'transparent',
+                          borderColor: compareSelection.includes(opp.blockerType) ? C.pink : C.border,
+                          color: compareSelection.includes(opp.blockerType) ? '#fff' : C.textDim,
+                        }}>
+                        {compareSelection.includes(opp.blockerType) ? '✓' : i + 1}
+                      </span>
+                    ) : (
+                      <span className="inline-flex items-center justify-center w-7 h-7 rounded-full text-xs font-bold"
+                        style={{ backgroundColor: i === 0 ? C.pink : i < 3 ? C.pinkGlow : C.border, color: i === 0 ? '#fff' : i < 3 ? C.pink : C.textSec }}>
+                        {i + 1}
+                      </span>
+                    )}
                   </td>
                   <td className="px-5 py-4">
                     <div className="font-medium" style={{ color: C.text }}>{opp.label}</div>
@@ -629,6 +693,82 @@ function OpportunitiesView({ data }: { data: InsightsData | null }) {
           </div>
         </div>
       )}
+
+      {/* Compare panel */}
+      {compareMode && compareOpps.length === 2 && (
+        <motion.div
+          initial={{ opacity: 0, y: 10 }}
+          animate={{ opacity: 1, y: 0 }}
+          className="rounded-xl p-6"
+          style={{ backgroundColor: C.card, border: `1px solid ${C.pink}` }}
+        >
+          <div className="flex items-center justify-between mb-4">
+            <div className="flex items-center gap-2">
+              <GitCompare className="w-5 h-5" style={{ color: C.pink }} />
+              <h3 className="font-bold" style={{ color: C.text }}>Side-by-Side Comparison</h3>
+            </div>
+            <button onClick={() => { setCompareMode(false); setCompareSelection([]) }} style={{ color: C.textDim }}>
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+          <div className="grid grid-cols-3 gap-4">
+            {/* Attribute column */}
+            <div className="space-y-3">
+              <div className="text-xs font-semibold uppercase tracking-wider mb-2" style={{ color: C.textDim }}>Attribute</div>
+              {['Composite Score', 'Solvability', 'Review Count', 'Frequency', 'Funnel Specificity', 'Cross-Source', 'Metric Relevance', 'Top Segment', 'Category'].map(attr => (
+                <div key={attr} className="text-sm py-2" style={{ color: C.textSec }}>{attr}</div>
+              ))}
+            </div>
+            {/* Opportunity 1 */}
+            <div className="space-y-3">
+              <div className="text-xs font-semibold uppercase tracking-wider mb-2" style={{ color: C.pink }}>
+                {compareOpps[0].compositeScore >= compareOpps[1].compositeScore ? '★ ' : ''}{compareOpps[0].label}
+              </div>
+              <CompareRow value={compareOpps[0].compositeScore} max={100} win={compareOpps[0].compositeScore >= compareOpps[1].compositeScore} />
+              <CompareRow value={compareOpps[0].solvability} max={10} win={compareOpps[0].solvability >= compareOpps[1].solvability} />
+              <div className="text-sm py-2" style={{ color: C.text }}>{compareOpps[0].reviewCount}</div>
+              <CompareRow value={compareOpps[0].frequency} max={30} win={compareOpps[0].frequency >= compareOpps[1].frequency} />
+              <CompareRow value={compareOpps[0].funnelSpecificity} max={30} win={compareOpps[0].funnelSpecificity >= compareOpps[1].funnelSpecificity} />
+              <div className="text-sm py-2" style={{ color: C.text }}>{compareOpps[0].crossSource} sources</div>
+              <CompareRow value={compareOpps[0].metricRelevance} max={100} win={compareOpps[0].metricRelevance >= compareOpps[1].metricRelevance} suffix="%" />
+              <div className="text-sm py-2" style={{ color: C.text }}>{compareOpps[0].topSegment ? `${prettify(compareOpps[0].topSegment.segment)} (${compareOpps[0].topSegment.pct}%)` : '—'}</div>
+              <div className="text-sm py-2" style={{ color: C.text }}>{prettify(compareOpps[0].category)}</div>
+            </div>
+            {/* Opportunity 2 */}
+            <div className="space-y-3">
+              <div className="text-xs font-semibold uppercase tracking-wider mb-2" style={{ color: C.blue }}>
+                {compareOpps[1].compositeScore >= compareOpps[0].compositeScore ? '★ ' : ''}{compareOpps[1].label}
+              </div>
+              <CompareRow value={compareOpps[1].compositeScore} max={100} win={compareOpps[1].compositeScore > compareOpps[0].compositeScore} />
+              <CompareRow value={compareOpps[1].solvability} max={10} win={compareOpps[1].solvability > compareOpps[0].solvability} />
+              <div className="text-sm py-2" style={{ color: C.text }}>{compareOpps[1].reviewCount}</div>
+              <CompareRow value={compareOpps[1].frequency} max={30} win={compareOpps[1].frequency > compareOpps[0].frequency} />
+              <CompareRow value={compareOpps[1].funnelSpecificity} max={30} win={compareOpps[1].funnelSpecificity > compareOpps[0].funnelSpecificity} />
+              <div className="text-sm py-2" style={{ color: C.text }}>{compareOpps[1].crossSource} sources</div>
+              <CompareRow value={compareOpps[1].metricRelevance} max={100} win={compareOpps[1].metricRelevance > compareOpps[0].metricRelevance} suffix="%" />
+              <div className="text-sm py-2" style={{ color: C.text }}>{compareOpps[1].topSegment ? `${prettify(compareOpps[1].topSegment.segment)} (${compareOpps[1].topSegment.pct}%)` : '—'}</div>
+              <div className="text-sm py-2" style={{ color: C.text }}>{prettify(compareOpps[1].category)}</div>
+            </div>
+          </div>
+          <div className="mt-4 pt-4 text-xs" style={{ borderTop: `1px solid ${C.border}`, color: C.textDim }}>
+            ★ = winner on composite score. Higher is better for all metrics.
+          </div>
+        </motion.div>
+      )}
+    </div>
+  )
+}
+
+function CompareRow({ value, max, win, suffix = '' }: { value: number; max: number; win: boolean; suffix?: string }) {
+  const pct = Math.min(100, (value / max) * 100)
+  return (
+    <div className="py-2">
+      <div className="flex items-center gap-2">
+        <div className="flex-1 h-1.5 rounded-full overflow-hidden" style={{ backgroundColor: C.border }}>
+          <div className="h-full rounded-full transition-all" style={{ width: `${pct}%`, backgroundColor: win ? C.pink : C.textDim }} />
+        </div>
+        <span className="text-xs font-semibold" style={{ color: win ? C.pink : C.textSec }}>{Math.round(value * 10) / 10}{suffix}</span>
+      </div>
     </div>
   )
 }
@@ -1073,6 +1213,8 @@ function ReviewsView() {
   const [reviews, setReviews] = useState<Review[]>([])
   const [loading, setLoading] = useState(true)
   const [filter, setFilter] = useState<string>('all')
+  const [search, setSearch] = useState('')
+  const searchRef = useRef<HTMLInputElement | null>(null)
 
   useEffect(() => {
     fetch('/api/reviews?limit=50').then(r => r.json()).then(json => {
@@ -1080,15 +1222,56 @@ function ReviewsView() {
     }).catch(() => setLoading(false))
   }, [])
 
-  const filtered = filter === 'all' ? reviews
+  // Focus search on '/' key
+  useEffect(() => {
+    const handler = (e: KeyboardEvent) => {
+      if (e.key === '/' && !(e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement)) {
+        e.preventDefault()
+        searchRef.current?.focus()
+      }
+    }
+    window.addEventListener('keydown', handler)
+    return () => window.removeEventListener('keydown', handler)
+  }, [])
+
+  const filtered = (filter === 'all' ? reviews
     : filter === 'metric' ? reviews.filter(r => r.metricRelevant)
     : reviews.filter(r => r.sentiment === filter)
+  ).filter(r => {
+    if (!search.trim()) return true
+    const q = search.toLowerCase()
+    return r.reviewText.toLowerCase().includes(q)
+      || (r.title?.toLowerCase().includes(q) ?? false)
+      || (r.category?.toLowerCase().includes(q) ?? false)
+      || (r.blockerType?.toLowerCase().includes(q) ?? false)
+      || (r.summary?.toLowerCase().includes(q) ?? false)
+  })
 
   if (loading) return <div className="flex justify-center py-20"><RefreshCw className="w-8 h-8 animate-spin" style={{ color: C.pink }} /></div>
   const filters = ['all', 'negative', 'positive', 'neutral', 'metric']
 
   return (
     <div className="max-w-5xl space-y-4">
+      {/* Search + filters */}
+      <div className="flex items-center gap-2 flex-wrap">
+        <div className="relative flex-1 min-w-[240px]">
+          <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2" style={{ color: C.textDim }} />
+          <input
+            ref={searchRef}
+            type="text"
+            value={search}
+            onChange={e => setSearch(e.target.value)}
+            placeholder="Search reviews, categories, blockers... (press / to focus)"
+            className="w-full pl-9 pr-3 py-2 rounded-lg text-sm outline-none transition"
+            style={{ backgroundColor: C.card, color: C.text, border: `1px solid ${C.border}` }}
+          />
+          {search && (
+            <button onClick={() => setSearch('')} className="absolute right-2 top-1/2 -translate-y-1/2" style={{ color: C.textDim }}>
+              <X className="w-4 h-4" />
+            </button>
+          )}
+        </div>
+      </div>
       <div className="flex items-center gap-2 flex-wrap">
         <Filter className="w-4 h-4" style={{ color: C.textDim }} />
         {filters.map(f => (
@@ -1104,9 +1287,17 @@ function ReviewsView() {
         ))}
         <span className="text-xs ml-auto" style={{ color: C.textDim }}>{filtered.length} reviews</span>
       </div>
-      <div className="space-y-3">
-        {filtered.map(r => <ReviewCard key={r.id} review={r} />)}
-      </div>
+      {filtered.length === 0 ? (
+        <div className="text-center py-20" style={{ color: C.textDim }}>
+          <Search className="w-10 h-10 mx-auto mb-3 opacity-40" />
+          <div className="text-sm">No reviews match your search.</div>
+          {search && <button onClick={() => setSearch('')} className="mt-2 text-xs" style={{ color: C.pink }}>Clear search</button>}
+        </div>
+      ) : (
+        <div className="space-y-3">
+          {filtered.map(r => <ReviewCard key={r.id} review={r} />)}
+        </div>
+      )}
     </div>
   )
 }
@@ -1360,6 +1551,135 @@ const tooltipStyle = {
   borderRadius: '12px',
   fontSize: '13px',
   color: C.text,
+}
+
+// ============================================================================
+// REPORTS VIEW — generate and download PM fellowship report
+// ============================================================================
+function ReportsView() {
+  const [report, setReport] = useState<{ markdown: string; stats: any; generatedAt: string } | null>(null)
+  const [loading, setLoading] = useState(true)
+  const [copied, setCopied] = useState(false)
+  const [downloaded, setDownloaded] = useState(false)
+
+  useEffect(() => {
+    fetch('/api/reports')
+      .then(r => r.json())
+      .then(json => { setReport(json.report); setLoading(false) })
+      .catch(() => setLoading(false))
+  }, [])
+
+  const handleCopy = () => {
+    if (!report) return
+    navigator.clipboard.writeText(report.markdown)
+    setCopied(true)
+    setTimeout(() => setCopied(false), 2000)
+  }
+
+  const handleDownload = () => {
+    if (!report) return
+    const blob = new Blob([report.markdown], { type: 'text/markdown' })
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = url
+    a.download = `myntra-discovery-report-${new Date().toISOString().slice(0, 10)}.md`
+    a.click()
+    URL.revokeObjectURL(url)
+    setDownloaded(true)
+    setTimeout(() => setDownloaded(false), 2000)
+  }
+
+  if (loading) {
+    return <div className="flex justify-center py-20"><RefreshCw className="w-8 h-8 animate-spin" style={{ color: C.pink }} /></div>
+  }
+  if (!report) {
+    return <div className="text-center py-20" style={{ color: C.textDim }}>No report data yet.</div>
+  }
+
+  const s = report.stats
+
+  return (
+    <div className="max-w-5xl space-y-6">
+      {/* Header */}
+      <div className="flex items-center justify-between">
+        <div>
+          <div className="flex items-center gap-2 mb-1">
+            <FileDown className="w-5 h-5" style={{ color: C.pink }} />
+            <span className="text-xs font-medium" style={{ color: C.textDim }}>
+              Generated {new Date(report.generatedAt).toLocaleString()}
+            </span>
+          </div>
+        </div>
+        <div className="flex gap-2">
+          <button
+            onClick={handleCopy}
+            className="flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium transition"
+            style={{ backgroundColor: copied ? C.emerald : C.card, color: copied ? '#fff' : C.text, border: `1px solid ${copied ? C.emerald : C.border}` }}
+          >
+            {copied ? <CheckCircle2 className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
+            {copied ? 'Copied!' : 'Copy MD'}
+          </button>
+          <button
+            onClick={handleDownload}
+            className="flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-semibold transition text-white"
+            style={{ backgroundColor: downloaded ? C.emerald : C.pink, boxShadow: `0 4px 12px ${C.pinkGlow}` }}
+          >
+            {downloaded ? <CheckCircle2 className="w-4 h-4" /> : <Download className="w-4 h-4" />}
+            {downloaded ? 'Downloaded!' : 'Download .md'}
+          </button>
+        </div>
+      </div>
+
+      {/* Report preview */}
+      <motion.div
+        initial={{ opacity: 0, y: 10 }}
+        animate={{ opacity: 1, y: 0 }}
+        className="rounded-xl p-6"
+        style={{ backgroundColor: C.card, border: `1px solid ${C.border}` }}
+      >
+        <h2 className="text-lg font-bold mb-4" style={{ color: C.text }}>Report Preview</h2>
+        <div
+          className="text-sm leading-relaxed overflow-y-auto"
+          style={{ color: C.textSec, maxHeight: '500px', whiteSpace: 'pre-wrap', fontFamily: 'monospace', fontSize: '12px' }}
+        >
+          {report.markdown}
+        </div>
+      </motion.div>
+
+      {/* Quick stats */}
+      <div className="grid grid-cols-4 gap-4">
+        <StatCard icon={MessageSquare} label="Reviews" value={s.totalReviews} sub="analyzed" color="pink" />
+        <StatCard icon={Target} label="Opportunities" value={s.opportunities} sub="ranked" color="emerald" />
+        <StatCard icon={Hash} label="Bookmark Rate" value={`${s.bookmarkRate}%`} sub="aspirational" color="amber" />
+        <StatCard icon={CheckCircle2} label="Metric Relevant" value={`${s.metricRelevantPct}%`} sub={`${s.metricRelevantCount} reviews`} color="blue" />
+      </div>
+
+      {/* Report sections */}
+      <div className="rounded-xl p-6" style={{ backgroundColor: C.card, border: `1px solid ${C.border}` }}>
+        <h3 className="font-bold mb-3" style={{ color: C.text }}>Report Sections</h3>
+        <div className="grid grid-cols-2 gap-3">
+          {[
+            { n: '1', title: 'Executive Summary', desc: 'Top findings and key metrics' },
+            { n: '2', title: 'Business Metric Decomposition', desc: 'Funnel breakdown mapping' },
+            { n: '3', title: 'Discovery Engine Findings', desc: 'Sentiment + ranked blockers with verbatims' },
+            { n: '4', title: 'User Workaround Patterns', desc: 'What users do outside the app' },
+            { n: '5', title: 'Intent Type Analysis', desc: 'Genuine intent vs bookmarking' },
+            { n: '6', title: 'Segment Insights', desc: 'Behavior by user segment' },
+            { n: '7', title: 'Methodology', desc: 'How the engine works' },
+            { n: '8', title: 'Recommended Next Steps', desc: 'PM fellowship action items' },
+          ].map((sec, i) => (
+            <div key={i} className="flex items-center gap-3 rounded-lg p-3" style={{ backgroundColor: C.bg, border: `1px solid ${C.border}` }}>
+              <span className="w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold flex-shrink-0" style={{ backgroundColor: C.pinkGlow, color: C.pink }}>{sec.n}</span>
+              <div>
+                <div className="text-sm font-medium" style={{ color: C.text }}>{sec.title}</div>
+                <div className="text-xs" style={{ color: C.textDim }}>{sec.desc}</div>
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+  )
 }
 
 function StatCard({ icon: Icon, label, value, sub, color }: { icon: any; label: string; value: any; sub: string; color: string }) {
