@@ -136,21 +136,31 @@ export function SourcesView({ onRefresh }: { onRefresh: () => void }) {
   }
 
   const refresh = useCallback(async () => {
-    try {
-      const res = await fetch('/api/collect', { cache: 'no-store' })
-      if (!res.ok) throw new Error(`HTTP ${res.status}`)
-      const json = await res.json()
-      const collectors = json.collectors || []
-      // Merge API data with default sources
-      setSources(prev => prev.map(s => {
-        const apiData = collectors.find((c: any) => c.source === s.source)
-        return apiData ? { ...s, count: apiData.count || 0 } : s
-      }))
-    } catch (e: any) {
-      console.error('Sources fetch error:', e)
-      showToast({ title: 'Failed to load sources', description: e.message, variant: 'destructive' })
-    } finally {
-      setLoading(false)
+    // Retry up to 3 times with delay — handles server recompilation window
+    for (let attempt = 1; attempt <= 3; attempt++) {
+      try {
+        const res = await fetch('/api/collect', { cache: 'no-store' })
+        if (!res.ok) throw new Error(`HTTP ${res.status}`)
+        const json = await res.json()
+        const collectors = json.collectors || []
+        // Merge API data with default sources
+        setSources(prev => prev.map(s => {
+          const apiData = collectors.find((c: any) => c.source === s.source)
+          return apiData ? { ...s, count: apiData.count || 0 } : s
+        }))
+        setLoading(false) // ✓ Success — stop loading
+        return // Success — exit retry loop
+      } catch (e: any) {
+        console.error(`Sources fetch attempt ${attempt} failed:`, e.message)
+        if (attempt < 3) {
+          // Wait 2s before retrying (server might be recompiling)
+          await new Promise(r => setTimeout(r, 2000))
+        } else {
+          // All retries failed — show error but don't crash
+          setLoading(false) // ✓ Stop loading even on error
+          showToast({ title: 'Failed to load sources', description: 'Server may be recompiling. Please wait and retry.', variant: 'destructive' })
+        }
+      }
     }
   }, [])
 
@@ -199,6 +209,7 @@ export function SourcesView({ onRefresh }: { onRefresh: () => void }) {
     setRunningAll(true)
     try {
       const res = await fetch('/api/collect', { method: 'POST' })
+      if (!res.ok) throw new Error(`HTTP ${res.status}`)
       const json = await res.json()
       const log: RunLog = {
         source: 'all',
@@ -226,6 +237,7 @@ export function SourcesView({ onRefresh }: { onRefresh: () => void }) {
     setPulling(true)
     try {
       const res = await fetch('/api/collect', { method: 'POST' })
+      if (!res.ok) throw new Error(`HTTP ${res.status}`)
       const json = await res.json()
       showToast({
         title: 'Pull Complete',
