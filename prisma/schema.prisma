@@ -1,8 +1,6 @@
-// This is your Prisma schema file,
-// learn more about it in the docs: https://pris.ly/d/prisma-schema
-
-// Looking for ways to speed up your queries, or scale easily with your serverless or edge functions?
-// Try Prisma Accelerate: https://pris.ly/cli/accelerate-init
+// AI-Powered Review Discovery Engine — Myntra Wishlist Study
+// Enhanced schema that goes BEYOND sentiment: captures funnel stage, segment,
+// intent type, blocker, workaround, and opportunity area per review.
 
 generator client {
   provider = "prisma-client-js"
@@ -13,20 +11,56 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
-model User {
+model Review {
   id        String   @id @default(cuid())
-  email     String   @unique
-  name      String?
   createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+
+  // --- Source / ingestion metadata ---
+  source      String // 'app_store' | 'google_play' | 'reddit' | 'youtube' | 'quora' | 'trustpilot'
+  sourceLabel String? // e.g. "r/IndianFashionAddicts"
+  sourceUrl   String?
+  authorName  String?
+  reviewDate  DateTime
+  rating      Int? // 1-5 star rating if available
+  title       String?
+  reviewText  String
+  language    String @default("en")
+  contentHash String @unique // dedup
+
+  // --- AI extraction fields (populated after processing) ---
+  processingStatus String @default("pending") // pending | processing | completed | failed
+
+  sentiment            String? // positive | negative | neutral | mixed
+  sentimentConfidence  Float?
+  category             String? // sizing | fit | styling | price | occasion | delivery | quality | app_ui | support | other
+  priority             String? // critical | high | medium | low
+  summary              String?
+
+  // --- BEYOND SENTIMENT: the discovery fields ---
+  funnelStage  String? // discovery | consideration | wishlist_add | wishlist_revisit | decision | checkout | post_purchase
+  userSegment  String? // occasion_shopper | casual_browser | trend_driven | bargain_hunter | premium_seeker | gift_buyer
+  intentType   String? // genuine_intent | deliberation | aspirational_bookmark | occasion_deferred | ambiguous
+  blockerType  String? // fit_uncertainty | size_confusion | styling_doubt | price_anxiety | comparison_paralysis | social_proof_absence | wishlist_overwhelm | delivery_concern | quality_doubt | none
+  workaround   String? // what user does outside the app (free text)
+  opportunity  String? // hypothesized opportunity area (free text)
+  keyPhrases   String? // JSON array string
+  metricRelevant Boolean @default(false) // does this plausibly affect wishlist->purchase?
+
+  processedAt DateTime?
+
+  @@index([source])
+  @@index([category])
+  @@index([funnelStage])
+  @@index([userSegment])
+  @@index([blockerType])
+  @@index([processingStatus])
 }
 
-model Post {
+model ChatMessage {
   id        String   @id @default(cuid())
-  title     String
-  content   String?
-  published Boolean  @default(false)
-  authorId  String
   createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  role      String // 'user' | 'assistant'
+  content   String
+  sources   String? // JSON array of cited review ids/snippets
+  latencyMs Int?
 }

@@ -1,0 +1,757 @@
+     1→'use client';
+     2→
+     3→import {
+     4→  Database,
+     5→  Plus,
+     6→  Play,
+     7→  Pause,
+     8→  Trash2,
+     9→  RefreshCw,
+    10→  Upload,
+    11→  FileSpreadsheet,
+    12→  FileJson,
+    13→  CheckCircle2,
+    14→  XCircle,
+    15→  Clock,
+    16→  Apple,
+    17→  MessageCircle,
+    18→  Loader2,
+    19→  ExternalLink,
+    20→} from 'lucide-react';
+    21→import { useEffect, useState, useCallback, type FormEvent, type DragEvent } from 'react';
+    22→import toast from 'react-hot-toast';
+    23→
+    24→import api from '@/lib/api';
+    25→import { useProjectStore } from '@/store/project';
+    26→
+    27→interface SourceType {
+    28→  type: string;
+    29→  label: string;
+    30→  configFields: Array<{ name: string; label: string; placeholder: string; required: boolean }>;
+    31→}
+    32→
+    33→interface CollectorSource {
+    34→  id: string;
+    35→  project_id: string;
+    36→  source_type: string;
+    37→  name: string;
+    38→  config: Record<string, unknown>;
+    39→  enabled: boolean;
+    40→  schedule: string;
+    41→  last_run_at: string | null;
+    42→  last_run_status: string | null;
+    43→  last_run_count: number;
+    44→  total_collected: number;
+    45→  error_message: string | null;
+    46→  created_at: string;
+    47→}
+    48→
+    49→interface CollectionLog {
+    50→  id: string;
+    51→  status: string;
+    52→  reviews_fetched: number;
+    53→  reviews_new: number;
+    54→  reviews_duplicate: number;
+    55→  duration_ms: number;
+    56→  error_message: string | null;
+    57→  started_at: string;
+    58→  completed_at: string | null;
+    59→}
+    60→
+    61→interface UploadBatch {
+    62→  id: string;
+    63→  filename: string;
+    64→  total_rows: number;
+    65→  successful_rows: number;
+    66→  failed_rows: number;
+    67→  status: string;
+    68→  created_at: string;
+    69→}
+    70→
+    71→const SOURCE_ICONS: Record<string, typeof Database> = {
+    72→  google_play: Play,
+    73→  app_store: Apple,
+    74→  reddit: MessageCircle,
+    75→  twitter: ExternalLink,
+    76→};
+    77→
+    78→const PRESETS = [
+    79→  {
+    80→    label: 'Spotify Google Play',
+    81→    sourceType: 'google_play' as const,
+    82→    name: 'Spotify - Google Play Store',
+    83→    config: { appId: 'com.spotify.music', lang: 'en', country: 'us', maxReviews: 200 },
+    84→  },
+    85→  {
+    86→    label: 'Spotify App Store',
+    87→    sourceType: 'app_store' as const,
+    88→    name: 'Spotify - Apple App Store',
+    89→    config: { appId: '324684580', country: 'us', maxReviews: 200 },
+    90→  },
+    91→  {
+    92→    label: 'r/spotify Reddit',
+    93→    sourceType: 'reddit' as const,
+    94→    name: 'r/spotify Discussions',
+    95→    config: {
+    96→      subreddit: 'spotify',
+    97→      queries: ['recommendations', 'discover weekly', 'new music', 'repetitive songs', 'algorithm'],
+    98→      maxPosts: 100,
+    99→    },
+   100→  },
+   101→];
+   102→
+   103→export default function SourcesPage() {
+   104→  const { currentProject } = useProjectStore();
+   105→  const [activeTab, setActiveTab] = useState<'automated' | 'manual'>('automated');
+   106→  const [sources, setSources] = useState<CollectorSource[]>([]);
+   107→  const [sourceTypes, setSourceTypes] = useState<SourceType[]>([]);
+   108→  const [batches, setBatches] = useState<UploadBatch[]>([]);
+   109→  const [loading, setLoading] = useState(true);
+   110→  const [showAddModal, setShowAddModal] = useState(false);
+   111→  const [expandedLogs, setExpandedLogs] = useState<string | null>(null);
+   112→  const [logs, setLogs] = useState<CollectionLog[]>([]);
+   113→  const [runningSource, setRunningSource] = useState<string | null>(null);
+   114→  const [uploading, setUploading] = useState(false);
+   115→  const [dragOver, setDragOver] = useState(false);
+   116→
+   117→  // Add source form state
+   118→  const [formSourceType, setFormSourceType] = useState('');
+   119→  const [formName, setFormName] = useState('');
+   120→  const [formConfig, setFormConfig] = useState<Record<string, string>>({});
+   121→
+   122→  const projectId = currentProject?.id;
+   123→
+   124→  const fetchData = useCallback(async () => {
+   125→    if (!projectId) return;
+   126→    setLoading(true);
+   127→    try {
+   128→      const [sourcesRes, typesRes, batchesRes] = await Promise.all([
+   129→        api.get(`/projects/${projectId}/collectors`),
+   130→        api.get(`/projects/${projectId}/collectors/types`),
+   131→        api.get(`/projects/${projectId}/ingestion/batches`),
+   132→      ]);
+   133→      setSources(sourcesRes.data.data || []);
+   134→      setSourceTypes(typesRes.data.data?.sources || []);
+   135→      setBatches(batchesRes.data.data || []);
+   136→    } catch (err) {
+   137→      console.error('Failed to fetch sources data', err);
+   138→    } finally {
+   139→      setLoading(false);
+   140→    }
+   141→  }, [projectId]);
+   142→
+   143→  useEffect(() => {
+   144→    fetchData();
+   145→  }, [fetchData]);
+   146→
+   147→  const handleAddSource = async (e: FormEvent) => {
+   148→    e.preventDefault();
+   149→    if (!projectId || !formSourceType || !formName) return;
+   150→
+   151→    // Parse config: convert comma-separated queries to arrays
+   152→    const config: Record<string, unknown> = {};
+   153→    for (const [key, value] of Object.entries(formConfig)) {
+   154→      if (key === 'queries' && typeof value === 'string') {
+   155→        config[key] = value
+   156→          .split(',')
+   157→          .map((s) => s.trim())
+   158→          .filter(Boolean);
+   159→      } else if (key === 'maxReviews' || key === 'maxPosts' || key === 'maxTweets') {
+   160→        config[key] = parseInt(value) || 200;
+   161→      } else {
+   162→        config[key] = value;
+   163→      }
+   164→    }
+   165→
+   166→    try {
+   167→      await api.post(`/projects/${projectId}/collectors`, {
+   168→        sourceType: formSourceType,
+   169→        name: formName,
+   170→        config,
+   171→      });
+   172→      toast.success('Source added successfully');
+   173→      setShowAddModal(false);
+   174→      setFormSourceType('');
+   175→      setFormName('');
+   176→      setFormConfig({});
+   177→      fetchData();
+   178→    } catch (err: unknown) {
+   179→      const msg = err instanceof Error ? err.message : 'Failed to add source';
+   180→      toast.error(msg);
+   181→    }
+   182→  };
+   183→
+   184→  const handlePreset = (preset: (typeof PRESETS)[number]) => {
+   185→    setFormSourceType(preset.sourceType);
+   186→    setFormName(preset.name);
+   187→    const configStr: Record<string, string> = {};
+   188→    for (const [key, value] of Object.entries(preset.config)) {
+   189→      configStr[key] = Array.isArray(value) ? value.join(', ') : String(value);
+   190→    }
+   191→    setFormConfig(configStr);
+   192→    setShowAddModal(true);
+   193→  };
+   194→
+   195→  const handleRun = async (sourceId: string) => {
+   196→    if (!projectId) return;
+   197→    setRunningSource(sourceId);
+   198→    try {
+   199→      const res = await api.post(`/projects/${projectId}/collectors/${sourceId}/run`);
+   200→      const data = res.data.data;
+   201→      toast.success(`Collected: ${data.inserted} new, ${data.duplicates} duplicates`);
+   202→      fetchData();
+   203→    } catch {
+   204→      toast.error('Collection failed');
+   205→    } finally {
+   206→      setRunningSource(null);
+   207→    }
+   208→  };
+   209→
+   210→  const handleRunAll = async () => {
+   211→    if (!projectId) return;
+   212→    try {
+   213→      await api.post(`/projects/${projectId}/collectors/run-all`);
+   214→      toast.success('Collection started for all sources');
+   215→      setTimeout(fetchData, 5000);
+   216→    } catch {
+   217→      toast.error('Failed to start collection');
+   218→    }
+   219→  };
+   220→
+   221→  const handleToggle = async (sourceId: string, enabled: boolean) => {
+   222→    if (!projectId) return;
+   223→    try {
+   224→      await api.patch(`/projects/${projectId}/collectors/${sourceId}/toggle`, { enabled });
+   225→      fetchData();
+   226→    } catch {
+   227→      toast.error('Failed to toggle source');
+   228→    }
+   229→  };
+   230→
+   231→  const handleDelete = async (sourceId: string) => {
+   232→    if (!projectId) return;
+   233→    if (!confirm('Delete this source? This cannot be undone.')) return;
+   234→    try {
+   235→      await api.delete(`/projects/${projectId}/collectors/${sourceId}`);
+   236→      toast.success('Source deleted');
+   237→      fetchData();
+   238→    } catch {
+   239→      toast.error('Failed to delete source');
+   240→    }
+   241→  };
+   242→
+   243→  const handleViewLogs = async (sourceId: string) => {
+   244→    if (!projectId) return;
+   245→    if (expandedLogs === sourceId) {
+   246→      setExpandedLogs(null);
+   247→      return;
+   248→    }
+   249→    try {
+   250→      const res = await api.get(`/projects/${projectId}/collectors/${sourceId}/logs`);
+   251→      setLogs(res.data.data || []);
+   252→      setExpandedLogs(sourceId);
+   253→    } catch {
+   254→      toast.error('Failed to load logs');
+   255→    }
+   256→  };
+   257→
+   258→  const handleFileUpload = async (file: File) => {
+   259→    if (!projectId) return;
+   260→    setUploading(true);
+   261→    try {
+   262→      const formData = new FormData();
+   263→      formData.append('file', file);
+   264→      const res = await api.post(`/projects/${projectId}/ingestion/ingest`, formData, {
+   265→        headers: { 'Content-Type': 'multipart/form-data' },
+   266→      });
+   267→      const data = res.data.data;
+   268→      toast.success(`Uploaded: ${data.inserted || data.successful_rows} records added`);
+   269→      fetchData();
+   270→    } catch (err: unknown) {
+   271→      toast.error('File upload failed');
+   272→      console.error(err);
+   273→    } finally {
+   274→      setUploading(false);
+   275→      setDragOver(false);
+   276→    }
+   277→  };
+   278→
+   279→  const onDrop = (e: DragEvent) => {
+   280→    e.preventDefault();
+   281→    const file = e.dataTransfer.files[0];
+   282→    if (file) handleFileUpload(file);
+   283→  };
+   284→
+   285→  if (!projectId) {
+   286→    return <div className="p-8 text-center text-slate-400">Select a project first</div>;
+   287→  }
+   288→
+   289→  if (loading && sources.length === 0) {
+   290→    return (
+   291→      <div className="p-8 flex justify-center">
+   292→        <Loader2 className="w-8 h-8 animate-spin text-brand-500" />
+   293→      </div>
+   294→    );
+   295→  }
+   296→
+   297→  return (
+   298→    <div className="p-8 max-w-6xl mx-auto space-y-8 animate-fade-in">
+   299→      <div className="flex justify-between items-end">
+   300→        <div>
+   301→          <h1 className="text-3xl font-bold text-white tracking-tight font-display mb-2">
+   302→            Data Sources
+   303→          </h1>
+   304→          <p className="text-slate-400">
+   305→            Manage where your reviews and feedback are collected from.
+   306→          </p>
+   307→        </div>
+   308→        <div className="flex gap-4">
+   309→          <button
+   310→            onClick={() => setActiveTab('automated')}
+   311→            className={`px-4 py-2 rounded-xl text-sm font-semibold transition ${
+   312→              activeTab === 'automated'
+   313→                ? 'bg-slate-800 text-white'
+   314→                : 'text-slate-400 hover:text-white'
+   315→            }`}
+   316→          >
+   317→            Automated Connectors
+   318→          </button>
+   319→          <button
+   320→            onClick={() => setActiveTab('manual')}
+   321→            className={`px-4 py-2 rounded-xl text-sm font-semibold transition ${
+   322→              activeTab === 'manual' ? 'bg-slate-800 text-white' : 'text-slate-400 hover:text-white'
+   323→            }`}
+   324→          >
+   325→            Manual Upload
+   326→          </button>
+   327→        </div>
+   328→      </div>
+   329→
+   330→      {activeTab === 'automated' && (
+   331→        <div className="space-y-6">
+   332→          <div className="flex justify-between items-center bg-slate-900 border border-slate-800 p-4 rounded-2xl">
+   333→            <div className="flex items-center gap-3 text-sm text-slate-300">
+   334→              <Clock className="w-5 h-5 text-brand-400" />
+   335→              <span>
+   336→                Automated collection runs daily at 10:00 AM IST (4:30 AM UTC) via GitHub Actions.
+   337→              </span>
+   338→            </div>
+   339→            <div className="flex gap-3">
+   340→              <button
+   341→                onClick={handleRunAll}
+   342→                className="flex items-center gap-2 px-4 py-2 bg-slate-800 hover:bg-slate-700 text-white rounded-xl text-sm font-medium transition"
+   343→              >
+   344→                <RefreshCw className="w-4 h-4" /> Run All Now
+   345→              </button>
+   346→              <button
+   347→                onClick={() => setShowAddModal(true)}
+   348→                className="flex items-center gap-2 px-4 py-2 bg-brand-600 hover:bg-brand-500 text-white rounded-xl text-sm font-medium transition shadow-lg shadow-brand-500/20"
+   349→              >
+   350→                <Plus className="w-4 h-4" /> Add Source
+   351→              </button>
+   352→            </div>
+   353→          </div>
+   354→
+   355→          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+   356→            {sources.map((source) => {
+   357→              const Icon = SOURCE_ICONS[source.source_type] || Database;
+   358→              const isRunning = runningSource === source.id;
+   359→
+   360→              return (
+   361→                <div
+   362→                  key={source.id}
+   363→                  className="bg-slate-900 border border-slate-800 rounded-3xl p-6 transition hover:border-slate-700 group"
+   364→                >
+   365→                  <div className="flex justify-between items-start mb-6">
+   366→                    <div className="flex items-center gap-4">
+   367→                      <div
+   368→                        className={`w-12 h-12 rounded-2xl flex items-center justify-center bg-slate-800 ${source.enabled ? 'text-brand-400' : 'text-slate-500'}`}
+   369→                      >
+   370→                        <Icon className="w-6 h-6" />
+   371→                      </div>
+   372→                      <div>
+   373→                        <h3 className="text-lg font-bold text-white">{source.name}</h3>
+   374→                        <div className="flex items-center gap-2 text-xs text-slate-400 uppercase tracking-wider font-semibold">
+   375→                          <span>
+   376→                            {sourceTypes.find((t) => t.type === source.source_type)?.label ||
+   377→                              source.source_type}
+   378→                          </span>
+   379→                          <span>•</span>
+   380→                          <span className={source.enabled ? 'text-green-400' : 'text-slate-500'}>
+   381→                            {source.enabled ? 'Active' : 'Paused'}
+   382→                          </span>
+   383→                        </div>
+   384→                      </div>
+   385→                    </div>
+   386→                    <div className="flex items-center gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
+   387→                      <button
+   388→                        onClick={() => handleToggle(source.id, !source.enabled)}
+   389→                        className="p-2 text-slate-400 hover:text-white bg-slate-800 rounded-xl"
+   390→                        title={source.enabled ? 'Pause' : 'Resume'}
+   391→                      >
+   392→                        {source.enabled ? (
+   393→                          <Pause className="w-4 h-4" />
+   394→                        ) : (
+   395→                          <Play className="w-4 h-4" />
+   396→                        )}
+   397→                      </button>
+   398→                      <button
+   399→                        onClick={() => handleDelete(source.id)}
+   400→                        className="p-2 text-rose-400 hover:text-white bg-rose-500/10 hover:bg-rose-500/20 rounded-xl"
+   401→                      >
+   402→                        <Trash2 className="w-4 h-4" />
+   403→                      </button>
+   404→                    </div>
+   405→                  </div>
+   406→
+   407→                  <div className="grid grid-cols-2 gap-4 mb-6">
+   408→                    <div className="bg-slate-950 rounded-xl p-3 border border-slate-800/50">
+   409→                      <div className="text-xs text-slate-500 uppercase tracking-wider mb-1">
+   410→                        Total Collected
+   411→                      </div>
+   412→                      <div className="text-xl font-display font-semibold text-white">
+   413→                        {source.total_collected.toLocaleString()}
+   414→                      </div>
+   415→                    </div>
+   416→                    <div className="bg-slate-950 rounded-xl p-3 border border-slate-800/50">
+   417→                      <div className="text-xs text-slate-500 uppercase tracking-wider mb-1">
+   418→                        Last Run
+   419→                      </div>
+   420→                      <div className="text-sm font-medium text-slate-200">
+   421→                        {source.last_run_at
+   422→                          ? new Date(source.last_run_at).toLocaleDateString()
+   423→                          : 'Never'}
+   424→                        {source.last_run_status && (
+   425→                          <span
+   426→                            className={`ml-2 px-1.5 py-0.5 rounded text-[10px] uppercase font-bold ${
+   427→                              source.last_run_status === 'success'
+   428→                                ? 'bg-green-500/10 text-green-400'
+   429→                                : source.last_run_status === 'failed'
+   430→                                  ? 'bg-rose-500/10 text-rose-400'
+   431→                                  : 'bg-yellow-500/10 text-yellow-400'
+   432→                            }`}
+   433→                          >
+   434→                            {source.last_run_status}
+   435→                          </span>
+   436→                        )}
+   437→                      </div>
+   438→                    </div>
+   439→                  </div>
+   440→
+   441→                  <div className="flex gap-3">
+   442→                    <button
+   443→                      onClick={() => handleRun(source.id)}
+   444→                      disabled={isRunning || !source.enabled}
+   445→                      className="flex-1 py-2.5 rounded-xl bg-brand-600/10 hover:bg-brand-600/20 disabled:opacity-50 text-brand-400 text-sm font-semibold transition flex items-center justify-center gap-2"
+   446→                    >
+   447→                      {isRunning ? (
+   448→                        <Loader2 className="w-4 h-4 animate-spin" />
+   449→                      ) : (
+   450→                        <RefreshCw className="w-4 h-4" />
+   451→                      )}
+   452→                      {isRunning ? 'Running...' : 'Run Collector Now'}
+   453→                    </button>
+   454→                    <button
+   455→                      onClick={() => handleViewLogs(source.id)}
+   456→                      className="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-white text-sm font-semibold transition"
+   457→                    >
+   458→                      Logs
+   459→                    </button>
+   460→                  </div>
+   461→
+   462→                  {expandedLogs === source.id && (
+   463→                    <div className="mt-4 pt-4 border-t border-slate-800 animate-fade-in">
+   464→                      <h4 className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-3">
+   465→                        Recent Runs
+   466→                      </h4>
+   467→                      <div className="space-y-2">
+   468→                        {logs.length === 0 ? (
+   469→                          <div className="text-sm text-slate-500 italic">No logs available</div>
+   470→                        ) : (
+   471→                          logs.map((log) => (
+   472→                            <div
+   473→                              key={log.id}
+   474→                              className="text-xs flex items-center justify-between bg-slate-950 p-2 rounded-lg border border-slate-800/50"
+   475→                            >
+   476→                              <span className="text-slate-400">
+   477→                                {new Date(log.started_at).toLocaleString()}
+   478→                              </span>
+   479→                              <div className="flex items-center gap-3">
+   480→                                <span className="text-slate-300">Found {log.reviews_fetched}</span>
+   481→                                <span className="text-brand-400">+{log.reviews_new}</span>
+   482→                                <span
+   483→                                  className={`px-1.5 py-0.5 rounded text-[10px] uppercase font-bold ${
+   484→                                    log.status === 'success'
+   485→                                      ? 'bg-green-500/10 text-green-400'
+   486→                                      : log.status === 'failed'
+   487→                                        ? 'bg-rose-500/10 text-rose-400'
+   488→                                        : 'bg-slate-500/10 text-slate-400'
+   489→                                  }`}
+   490→                                >
+   491→                                  {log.status}
+   492→                                </span>
+   493→                              </div>
+   494→                            </div>
+   495→                          ))
+   496→                        )}
+   497→                      </div>
+   498→                    </div>
+   499→                  )}
+   500→                </div>
+   501→              );
+   502→            })}
+   503→          </div>
+   504→
+   505→          {sources.length === 0 && (
+   506→            <div className="text-center py-20 border-2 border-dashed border-slate-800 rounded-3xl">
+   507→              <Database className="w-12 h-12 text-slate-600 mx-auto mb-4" />
+   508→              <h3 className="text-lg font-bold text-white mb-2">No data sources yet</h3>
+   509→              <p className="text-slate-400 max-w-md mx-auto mb-6">
+   510→                Add a source like Google Play or Reddit to automatically collect user reviews daily.
+   511→              </p>
+   512→              <button
+   513→                onClick={() => setShowAddModal(true)}
+   514→                className="px-6 py-3 bg-brand-600 hover:bg-brand-500 text-white rounded-xl font-semibold transition"
+   515→              >
+   516→                Add Your First Source
+   517→              </button>
+   518→            </div>
+   519→          )}
+   520→        </div>
+   521→      )}
+   522→
+   523→      {activeTab === 'manual' && (
+   524→        <div className="space-y-8">
+   525→          <div
+   526→            onDragOver={(e) => {
+   527→              e.preventDefault();
+   528→              setDragOver(true);
+   529→            }}
+   530→            onDragLeave={() => setDragOver(false)}
+   531→            onDrop={onDrop}
+   532→            className={`border-2 border-dashed rounded-3xl p-12 text-center transition-all duration-300 ${
+   533→              dragOver
+   534→                ? 'border-brand-500 bg-brand-500/5'
+   535→                : 'border-slate-700 bg-slate-900/50 hover:border-slate-500 hover:bg-slate-800/50'
+   536→            }`}
+   537→          >
+   538→            <div className="w-16 h-16 bg-brand-600/20 text-brand-400 rounded-full flex items-center justify-center mx-auto mb-6">
+   539→              {uploading ? (
+   540→                <Loader2 className="w-8 h-8 animate-spin" />
+   541→              ) : (
+   542→                <Upload className="w-8 h-8" />
+   543→              )}
+   544→            </div>
+   545→            <h3 className="text-xl font-bold text-white mb-2">Upload Data File</h3>
+   546→            <p className="text-slate-400 mb-6 max-w-md mx-auto">
+   547→              Upload raw reviews from a CSV or JSON file. We'll automatically process and extract
+   548→              sentiments.
+   549→            </p>
+   550→            <label className="cursor-pointer inline-flex items-center gap-2 px-6 py-3 bg-brand-600 hover:bg-brand-500 text-white rounded-xl font-semibold transition shadow-lg shadow-brand-500/20">
+   551→              <input
+   552→                type="file"
+   553→                className="hidden"
+   554→                accept=".csv,.json"
+   555→                onChange={(e) => {
+   556→                  if (e.target.files?.[0]) handleFileUpload(e.target.files[0]);
+   557→                }}
+   558→                disabled={uploading}
+   559→              />
+   560→              {uploading ? 'Uploading...' : 'Select CSV or JSON'}
+   561→            </label>
+   562→            <div className="mt-4 flex items-center justify-center gap-6 text-sm text-slate-500">
+   563→              <span className="flex items-center gap-1.5">
+   564→                <FileSpreadsheet className="w-4 h-4" /> CSV Supported
+   565→              </span>
+   566→              <span className="flex items-center gap-1.5">
+   567→                <FileJson className="w-4 h-4" /> JSON Supported
+   568→              </span>
+   569→            </div>
+   570→          </div>
+   571→
+   572→          <div>
+   573→            <h3 className="text-lg font-bold text-white mb-4">Upload History</h3>
+   574→            <div className="bg-slate-900 border border-slate-800 rounded-2xl overflow-hidden">
+   575→              <table className="w-full text-left text-sm">
+   576→                <thead className="bg-slate-950 text-slate-400 uppercase text-xs tracking-wider">
+   577→                  <tr>
+   578→                    <th className="px-6 py-4 font-semibold">Date</th>
+   579→                    <th className="px-6 py-4 font-semibold">File</th>
+   580→                    <th className="px-6 py-4 font-semibold">Rows</th>
+   581→                    <th className="px-6 py-4 font-semibold">Status</th>
+   582→                  </tr>
+   583→                </thead>
+   584→                <tbody className="divide-y divide-slate-800 text-slate-300">
+   585→                  {batches.length === 0 ? (
+   586→                    <tr>
+   587→                      <td colSpan={4} className="px-6 py-8 text-center text-slate-500 italic">
+   588→                        No previous uploads
+   589→                      </td>
+   590→                    </tr>
+   591→                  ) : (
+   592→                    batches.map((batch) => (
+   593→                      <tr key={batch.id} className="hover:bg-slate-800/50 transition">
+   594→                        <td className="px-6 py-4 whitespace-nowrap">
+   595→                          {new Date(batch.created_at).toLocaleDateString()}
+   596→                        </td>
+   597→                        <td className="px-6 py-4 flex items-center gap-2">
+   598→                          <FileSpreadsheet className="w-4 h-4 text-slate-500" /> {batch.filename}
+   599→                        </td>
+   600→                        <td className="px-6 py-4">
+   601→                          <span className="text-white font-medium">{batch.successful_rows}</span>
+   602→                          <span className="text-slate-500 text-xs ml-1">/ {batch.total_rows}</span>
+   603→                        </td>
+   604→                        <td className="px-6 py-4">
+   605→                          <div
+   606→                            className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-bold uppercase tracking-wider ${
+   607→                              batch.status === 'completed'
+   608→                                ? 'bg-green-500/10 text-green-400'
+   609→                                : batch.status === 'failed'
+   610→                                  ? 'bg-rose-500/10 text-rose-400'
+   611→                                  : 'bg-yellow-500/10 text-yellow-400'
+   612→                            }`}
+   613→                          >
+   614→                            {batch.status === 'completed' ? (
+   615→                              <CheckCircle2 className="w-3.5 h-3.5" />
+   616→                            ) : batch.status === 'failed' ? (
+   617→                              <XCircle className="w-3.5 h-3.5" />
+   618→                            ) : (
+   619→                              <Loader2 className="w-3.5 h-3.5 animate-spin" />
+   620→                            )}
+   621→                            {batch.status}
+   622→                          </div>
+   623→                        </td>
+   624→                      </tr>
+   625→                    ))
+   626→                  )}
+   627→                </tbody>
+   628→              </table>
+   629→            </div>
+   630→          </div>
+   631→        </div>
+   632→      )}
+   633→
+   634→      {/* Add Source Modal */}
+   635→      {showAddModal && (
+   636→        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 backdrop-blur-sm p-4 overflow-y-auto">
+   637→          <div className="w-full max-w-2xl bg-slate-900 border border-slate-700 rounded-3xl shadow-2xl overflow-hidden my-8">
+   638→            <div className="p-6 border-b border-slate-800 flex justify-between items-center bg-slate-950">
+   639→              <h2 className="text-xl font-bold text-white">Add Data Source</h2>
+   640→              <button
+   641→                onClick={() => setShowAddModal(false)}
+   642→                className="text-slate-400 hover:text-white p-1 rounded-lg hover:bg-slate-800 transition"
+   643→              >
+   644→                <XCircle className="w-6 h-6" />
+   645→              </button>
+   646→            </div>
+   647→
+   648→            <div className="p-6">
+   649→              {!formSourceType ? (
+   650→                <div>
+   651→                  <h3 className="text-sm font-bold text-slate-400 uppercase tracking-wider mb-4">
+   652→                    Quick Presets
+   653→                  </h3>
+   654→                  <div className="grid grid-cols-3 gap-3 mb-8">
+   655→                    {PRESETS.map((preset, idx) => (
+   656→                      <button
+   657→                        key={idx}
+   658→                        onClick={() => handlePreset(preset)}
+   659→                        className="text-left p-4 rounded-xl border border-slate-700 bg-slate-800/50 hover:bg-slate-800 hover:border-brand-500 transition group"
+   660→                      >
+   661→                        <div className="font-semibold text-sm text-slate-200 group-hover:text-brand-400 mb-1">
+   662→                          {preset.label}
+   663→                        </div>
+   664→                        <div className="text-xs text-slate-500">{preset.sourceType}</div>
+   665→                      </button>
+   666→                    ))}
+   667→                  </div>
+   668→
+   669→                  <h3 className="text-sm font-bold text-slate-400 uppercase tracking-wider mb-4">
+   670→                    Select Source Type
+   671→                  </h3>
+   672→                  <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+   673→                    {sourceTypes.map((st) => {
+   674→                      const Icon = SOURCE_ICONS[st.type] || Database;
+   675→                      return (
+   676→                        <button
+   677→                          key={st.type}
+   678→                          onClick={() => setFormSourceType(st.type)}
+   679→                          className="flex flex-col items-center gap-3 p-4 border border-slate-700 rounded-2xl hover:border-brand-500 hover:bg-brand-500/5 transition"
+   680→                        >
+   681→                          <Icon className="w-8 h-8 text-slate-400" />
+   682→                          <span className="font-semibold text-sm text-slate-200">{st.label}</span>
+   683→                        </button>
+   684→                      );
+   685→                    })}
+   686→                  </div>
+   687→                </div>
+   688→              ) : (
+   689→                <form onSubmit={handleAddSource} className="space-y-6">
+   690→                  <div>
+   691→                    <label className="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">
+   692→                      Display Name
+   693→                    </label>
+   694→                    <input
+   695→                      type="text"
+   696→                      required
+   697→                      value={formName}
+   698→                      onChange={(e) => setFormName(e.target.value)}
+   699→                      placeholder="e.g. App Store - US"
+   700→                      className="w-full px-4 py-3 rounded-xl bg-slate-950 border border-slate-700 text-white focus:border-brand-500 focus:outline-none transition"
+   701→                    />
+   702→                  </div>
+   703→
+   704→                  {sourceTypes
+   705→                    .find((t) => t.type === formSourceType)
+   706→                    ?.configFields.map((field) => (
+   707→                      <div key={field.name}>
+   708→                        <label className="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">
+   709→                          {field.label}{' '}
+   710→                          {field.required && <span className="text-brand-400">*</span>}
+   711→                        </label>
+   712→                        <input
+   713→                          type="text"
+   714→                          required={field.required}
+   715→                          value={formConfig[field.name] || ''}
+   716→                          onChange={(e) =>
+   717→                            setFormConfig({ ...formConfig, [field.name]: e.target.value })
+   718→                          }
+   719→                          placeholder={field.placeholder}
+   720→                          className="w-full px-4 py-3 rounded-xl bg-slate-950 border border-slate-700 text-white focus:border-brand-500 focus:outline-none transition text-sm"
+   721→                        />
+   722→                      </div>
+   723→                    ))}
+   724→
+   725→                  <div className="flex gap-3 pt-4 border-t border-slate-800">
+   726→                    <button
+   727→                      type="button"
+   728→                      onClick={() => setFormSourceType('')}
+   729→                      className="px-5 py-3 rounded-xl font-semibold text-slate-400 hover:text-white hover:bg-slate-800 transition"
+   730→                    >
+   731→                      Back
+   732→                    </button>
+   733→                    <div className="flex-1"></div>
+   734→                    <button
+   735→                      type="button"
+   736→                      onClick={() => setShowAddModal(false)}
+   737→                      className="px-5 py-3 rounded-xl font-semibold text-slate-400 hover:text-white hover:bg-slate-800 transition"
+   738→                    >
+   739→                      Cancel
+   740→                    </button>
+   741→                    <button
+   742→                      type="submit"
+   743→                      className="px-6 py-3 rounded-xl font-semibold text-white bg-brand-600 hover:bg-brand-500 transition shadow-lg shadow-brand-500/20"
+   744→                    >
+   745→                      Save Source
+   746→                    </button>
+   747→                  </div>
+   748→                </form>
+   749→              )}
+   750→            </div>
+   751→          </div>
+   752→        </div>
+   753→      )}
+   754→    </div>
+   755→  );
+   756→}
+   757→
