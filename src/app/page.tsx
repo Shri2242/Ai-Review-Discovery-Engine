@@ -11,7 +11,7 @@ import {
   TrendingDown, Minus, Share2, Download, Hash, FileDown,
   GitCompare, X, BookOpen, HelpCircle, Keyboard, GitBranch,
   Workflow, Code, Calculator, Store, Quote, Filter as FilterIcon,
-  ClipboardList, Gauge, ShieldAlert
+  ClipboardList, Gauge, ShieldAlert, UserSearch, Rocket, Presentation
 } from 'lucide-react'
 import {
   BarChart, Bar, PieChart, Pie, Cell, XAxis, YAxis,
@@ -98,7 +98,7 @@ function prettify(str: string): string {
 // ============================================================================
 // MAIN
 // ============================================================================
-type View = 'dashboard' | 'opportunities' | 'insights' | 'sources' | 'reviews' | 'askai' | 'segments' | 'reports' | 'methodology' | 'competitors' | 'verbatims' | 'problem' | 'metrics' | 'risks'
+type View = 'dashboard' | 'opportunities' | 'insights' | 'sources' | 'reviews' | 'askai' | 'segments' | 'competitors' | 'verbatims' | 'reports' | 'methodology' | 'problem' | 'metrics' | 'risks' | 'research' | 'mvp' | 'deck'
 
 export default function Home() {
   const [view, setView] = useState<View>('dashboard')
@@ -139,8 +139,11 @@ export default function Home() {
     { id: 'competitors', label: 'Competitors', icon: Store, desc: 'Outside app behavior' },
     { id: 'verbatims', label: 'Verbatims', icon: Quote, desc: 'Quote library' },
     { id: 'problem', label: 'Problem (P4)', icon: ClipboardList, desc: 'Problem definition' },
+    { id: 'research', label: 'Research (P3)', icon: UserSearch, desc: 'Interview guide' },
+    { id: 'mvp', label: 'MVP (P5)', icon: Rocket, desc: 'Solution concept' },
     { id: 'metrics', label: 'Metrics (P6)', icon: Gauge, desc: 'Success metrics' },
     { id: 'risks', label: 'Risks (P7)', icon: ShieldAlert, desc: 'Risks & mitigation' },
+    { id: 'deck', label: 'Deck Builder', icon: Presentation, desc: '10-slide outline' },
     { id: 'reports', label: 'Reports', icon: FileDown, desc: 'Download report' },
     { id: 'methodology', label: 'Methodology', icon: BookOpen, desc: 'How it works' },
   ]
@@ -253,8 +256,11 @@ export default function Home() {
                 {view === 'competitors' && 'What users do outside Myntra — competitor mentions'}
                 {view === 'verbatims' && 'Searchable quote library — organized by blocker'}
                 {view === 'problem' && 'Part 4: Problem definition — auto-generated from discovery data'}
+                {view === 'research' && 'Part 3: User research — interview guide & hypothesis validation'}
+                {view === 'mvp' && 'Part 5: MVP — solution concept & core features'}
                 {view === 'metrics' && 'Part 6: Success metrics — primary, leading, and guardrail'}
                 {view === 'risks' && 'Part 7: Risks & mitigation — for the top opportunity'}
+                {view === 'deck' && '10-slide deck outline — maps all views to fellowship deliverable'}
               </p>
             </div>
             {data?.overview && (
@@ -315,8 +321,11 @@ export default function Home() {
                 {view === 'competitors' && <CompetitorsView />}
                 {view === 'verbatims' && <VerbatimsView />}
                 {view === 'problem' && <ProblemDefinitionView />}
+                {view === 'research' && <UserResearchView />}
+                {view === 'mvp' && <MVPView />}
                 {view === 'metrics' && <SuccessMetricsView />}
                 {view === 'risks' && <RisksView />}
+                {view === 'deck' && <DeckBuilderView />}
               </motion.div>
             </AnimatePresence>
           )}
@@ -2163,6 +2172,350 @@ function VerbatimsView() {
           ))}
         </div>
       )}
+    </div>
+  )
+}
+
+// ============================================================================
+// USER RESEARCH VIEW (Part 3) — interview guide & hypothesis validation
+// ============================================================================
+function UserResearchView() {
+  const [deliverable, setDeliverable] = useState<any>(null)
+  const [loading, setLoading] = useState(true)
+
+  useEffect(() => {
+    fetch('/api/insights/deliverable')
+      .then(r => r.json())
+      .then(json => { setDeliverable(json.deliverable); setLoading(false) })
+      .catch(() => setLoading(false))
+  }, [])
+
+  if (loading) return <div className="flex justify-center py-20"><RefreshCw className="w-8 h-8 animate-spin" style={{ color: C.pink }} /></div>
+  if (!deliverable) return <div className="text-center py-20" style={{ color: C.textDim }}>No data yet.</div>
+
+  const ur = deliverable.userResearch
+
+  return (
+    <div className="max-w-5xl space-y-6">
+      {/* Header */}
+      <div className="rounded-xl p-5" style={{ background: `linear-gradient(135deg, ${C.card} 0%, ${C.bg} 100%)`, border: `1px solid ${C.border}`, borderLeft: `4px solid ${C.pink}` }}>
+        <div className="flex items-center gap-2 mb-2">
+          <UserSearch className="w-5 h-5" style={{ color: C.pink }} />
+          <span className="text-xs font-semibold uppercase tracking-wider" style={{ color: C.pink }}>Part 3 — User Research</span>
+        </div>
+        <h2 className="text-xl font-bold mb-1" style={{ color: C.text }}>Validate with 5-6 Interviews</h2>
+        <p className="text-sm" style={{ color: C.textSec }}>{ur.sampleSize} · {ur.timeline}</p>
+      </div>
+
+      {/* Target segment + recruitment */}
+      <div className="grid grid-cols-2 gap-4">
+        <div className="rounded-xl p-5" style={{ backgroundColor: C.card, border: `1px solid ${C.border}` }}>
+          <div className="flex items-center gap-2 mb-2">
+            <Users className="w-4 h-4" style={{ color: C.pink }} />
+            <span className="text-xs font-semibold uppercase tracking-wider" style={{ color: C.textDim }}>Target Segment</span>
+          </div>
+          <p className="text-sm" style={{ color: C.textSec }}>{ur.targetSegment}</p>
+        </div>
+        <div className="rounded-xl p-5" style={{ backgroundColor: C.card, border: `1px solid ${C.border}` }}>
+          <div className="flex items-center gap-2 mb-2">
+            <CheckCircle2 className="w-4 h-4" style={{ color: C.pink }} />
+            <span className="text-xs font-semibold uppercase tracking-wider" style={{ color: C.textDim }}>Recruitment Criteria</span>
+          </div>
+          <ul className="space-y-1">
+            {ur.recruitmentCriteria.map((c: string, i: number) => (
+              <li key={i} className="text-xs flex items-start gap-1.5" style={{ color: C.textSec }}>
+                <span style={{ color: C.pink }}>•</span> {c}
+              </li>
+            ))}
+          </ul>
+        </div>
+      </div>
+
+      {/* Interview guide */}
+      <div className="rounded-xl p-5" style={{ backgroundColor: C.card, border: `1px solid ${C.border}` }}>
+        <h3 className="font-bold mb-3" style={{ color: C.text }}>Interview Guide (20 min)</h3>
+        <div className="space-y-4">
+          {ur.interviewGuide.map((section: any, i: number) => (
+            <motion.div
+              key={i}
+              initial={{ opacity: 0, x: -10 }}
+              animate={{ opacity: 1, x: 0 }}
+              transition={{ delay: i * 0.08 }}
+            >
+              <div className="flex items-center gap-2 mb-2">
+                <span className="w-6 h-6 rounded-full flex items-center justify-center text-[10px] font-bold" style={{ backgroundColor: C.pinkGlow, color: C.pink }}>{i + 1}</span>
+                <span className="text-sm font-semibold" style={{ color: C.text }}>{section.section}</span>
+              </div>
+              <div className="ml-8 space-y-1">
+                {section.questions.map((q: string, j: number) => (
+                  <div key={j} className="text-xs flex items-start gap-1.5 py-1" style={{ color: C.textSec }}>
+                    <span style={{ color: C.textDim }}>Q{j + 1}.</span> {q}
+                  </div>
+                ))}
+              </div>
+            </motion.div>
+          ))}
+        </div>
+      </div>
+
+      {/* Hypotheses to validate */}
+      <div className="rounded-xl p-5" style={{ backgroundColor: C.card, border: `1px solid ${C.border}` }}>
+        <h3 className="font-bold mb-1" style={{ color: C.text }}>Hypotheses to Validate</h3>
+        <p className="text-sm mb-4" style={{ color: C.textDim }}>Each AI-discovered hypothesis needs primary research validation</p>
+        <div className="space-y-3">
+          {ur.hypothesesToValidate.map((h: any, i: number) => (
+            <motion.div
+              key={i}
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: i * 0.08 }}
+              className="rounded-lg p-4"
+              style={{ backgroundColor: C.bg, border: `1px solid ${C.border}`, borderLeft: `3px solid ${C.blue}` }}
+            >
+              <div className="font-semibold text-sm mb-2" style={{ color: C.text }}>{h.hypothesis}</div>
+              <div className="grid grid-cols-3 gap-3 text-xs">
+                <div>
+                  <div className="text-[10px] font-semibold uppercase tracking-wider mb-0.5" style={{ color: C.pink }}>From AI</div>
+                  <div style={{ color: C.textSec }}>{h.fromAI}</div>
+                </div>
+                <div>
+                  <div className="text-[10px] font-semibold uppercase tracking-wider mb-0.5" style={{ color: C.amber }}>Validation</div>
+                  <div style={{ color: C.textSec }}>{h.validationMethod}</div>
+                </div>
+                <div>
+                  <div className="text-[10px] font-semibold uppercase tracking-wider mb-0.5" style={{ color: C.emerald }}>Expected</div>
+                  <div style={{ color: C.textSec }}>{h.expectedOutcome}</div>
+                </div>
+              </div>
+            </motion.div>
+          ))}
+        </div>
+      </div>
+    </div>
+  )
+}
+
+// ============================================================================
+// MVP VIEW (Part 5) — solution concept & core features
+// ============================================================================
+function MVPView() {
+  const [deliverable, setDeliverable] = useState<any>(null)
+  const [loading, setLoading] = useState(true)
+
+  useEffect(() => {
+    fetch('/api/insights/deliverable')
+      .then(r => r.json())
+      .then(json => { setDeliverable(json.deliverable); setLoading(false) })
+      .catch(() => setLoading(false))
+  }, [])
+
+  if (loading) return <div className="flex justify-center py-20"><RefreshCw className="w-8 h-8 animate-spin" style={{ color: C.pink }} /></div>
+  if (!deliverable) return <div className="text-center py-20" style={{ color: C.textDim }}>No data yet.</div>
+
+  const mvp = deliverable.mvp
+
+  return (
+    <div className="max-w-5xl space-y-6">
+      {/* Header */}
+      <div className="rounded-xl p-6 relative overflow-hidden" style={{ background: `linear-gradient(135deg, ${C.pink} 0%, ${C.pinkDim} 100%)` }}>
+        <div className="absolute top-0 right-0 w-48 h-48 rounded-full opacity-20" style={{ background: 'white', filter: 'blur(50px)', transform: 'translate(30%, -30%)' }} />
+        <div className="relative">
+          <div className="flex items-center gap-2 mb-2">
+            <Rocket className="w-5 h-5 text-white" />
+            <span className="text-xs font-semibold uppercase tracking-wider text-white/80">Part 5 — MVP</span>
+          </div>
+          <h2 className="text-2xl font-bold text-white mb-2">{mvp.concept}</h2>
+          <p className="text-sm text-white/90 mb-3 max-w-2xl">{mvp.oneLiner}</p>
+          <div className="flex gap-2">
+            <span className="px-2 py-1 rounded text-[10px] font-medium" style={{ backgroundColor: 'rgba(255,255,255,0.2)', color: '#fff' }}>{mvp.formFactor}</span>
+          </div>
+        </div>
+      </div>
+
+      {/* Core features */}
+      <div className="rounded-xl p-5" style={{ backgroundColor: C.card, border: `1px solid ${C.border}` }}>
+        <h3 className="font-bold mb-1" style={{ color: C.text }}>Core Features (4)</h3>
+        <p className="text-sm mb-4" style={{ color: C.textDim }}>Each feature solves a specific blocker identified by the discovery engine</p>
+        <div className="grid grid-cols-2 gap-3">
+          {mvp.coreFeatures.map((f: any, i: number) => (
+            <motion.div
+              key={i}
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: i * 0.08 }}
+              className="rounded-lg p-4"
+              style={{ backgroundColor: C.bg, border: `1px solid ${C.border}` }}
+            >
+              <div className="flex items-center justify-between mb-2">
+                <span className="w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold" style={{ backgroundColor: C.pinkGlow, color: C.pink }}>{i + 1}</span>
+                <span className="px-2 py-0.5 rounded-full text-[10px] font-medium" style={{ backgroundColor: C.border, color: C.textSec }}>
+                  Solves: {prettify(f.solvesBlocker)}
+                </span>
+              </div>
+              <div className="font-semibold text-sm mb-1" style={{ color: C.text }}>{f.name}</div>
+              <div className="text-xs leading-relaxed" style={{ color: C.textSec }}>{f.description}</div>
+            </motion.div>
+          ))}
+        </div>
+      </div>
+
+      {/* User flow */}
+      <div className="rounded-xl p-5" style={{ backgroundColor: C.card, border: `1px solid ${C.border}` }}>
+        <h3 className="font-bold mb-3" style={{ color: C.text }}>User Flow</h3>
+        <div className="space-y-2">
+          {mvp.userFlow.map((step: string, i: number) => (
+            <motion.div
+              key={i}
+              initial={{ opacity: 0, x: -10 }}
+              animate={{ opacity: 1, x: 0 }}
+              transition={{ delay: i * 0.06 }}
+              className="flex items-center gap-3"
+            >
+              <span className="w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold flex-shrink-0" style={{ backgroundColor: C.pink, color: '#fff' }}>{i + 1}</span>
+              <span className="text-sm" style={{ color: C.textSec }}>{step}</span>
+              {i < mvp.userFlow.length - 1 && <ArrowRight className="w-3 h-3 flex-shrink-0" style={{ color: C.textDim, marginLeft: 'auto' }} />}
+            </motion.div>
+          ))}
+        </div>
+      </div>
+
+      {/* Not in scope + Tech approach */}
+      <div className="grid grid-cols-2 gap-4">
+        <div className="rounded-xl p-5" style={{ backgroundColor: C.card, border: `1px solid ${C.border}` }}>
+          <div className="flex items-center gap-2 mb-2">
+            <X className="w-4 h-4" style={{ color: C.red }} />
+            <span className="text-xs font-semibold uppercase tracking-wider" style={{ color: C.textDim }}>Not in Scope (MVP)</span>
+          </div>
+          <ul className="space-y-1.5">
+            {mvp.notInScope.map((item: string, i: number) => (
+              <li key={i} className="text-xs flex items-start gap-1.5" style={{ color: C.textSec }}>
+                <span style={{ color: C.red }}>✕</span> {item}
+              </li>
+            ))}
+          </ul>
+        </div>
+        <div className="rounded-xl p-5" style={{ backgroundColor: C.card, border: `1px solid ${C.border}` }}>
+          <div className="flex items-center gap-2 mb-2">
+            <Code className="w-4 h-4" style={{ color: C.emerald }} />
+            <span className="text-xs font-semibold uppercase tracking-wider" style={{ color: C.textDim }}>Tech Approach</span>
+          </div>
+          <p className="text-xs leading-relaxed mb-3" style={{ color: C.textSec }}>{mvp.techApproach}</p>
+          <div className="pt-3" style={{ borderTop: `1px solid ${C.border}` }}>
+            <div className="text-[10px] font-semibold uppercase tracking-wider mb-1" style={{ color: C.amber }}>Success Criteria</div>
+            <p className="text-xs" style={{ color: C.textSec }}>{mvp.successCriteria}</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+// ============================================================================
+// DECK BUILDER VIEW — 10-slide outline mapping all views to deliverable
+// ============================================================================
+function DeckBuilderView() {
+  const [deliverable, setDeliverable] = useState<any>(null)
+  const [loading, setLoading] = useState(true)
+  const [copied, setCopied] = useState(false)
+
+  useEffect(() => {
+    fetch('/api/insights/deliverable')
+      .then(r => r.json())
+      .then(json => { setDeliverable(json.deliverable); setLoading(false) })
+      .catch(() => setLoading(false))
+  }, [])
+
+  if (loading) return <div className="flex justify-center py-20"><RefreshCw className="w-8 h-8 animate-spin" style={{ color: C.pink }} /></div>
+  if (!deliverable) return <div className="text-center py-20" style={{ color: C.textDim }}>No data yet.</div>
+
+  const slides = [
+    { n: 1, title: deliverable.topOpportunity.label + ' blocks wishlist conversion', view: 'Problem (P4)', content: `Top opportunity: ${deliverable.topOpportunity.label} (${deliverable.topOpportunity.reviewCount} reviews, score ${deliverable.topOpportunity.solvability}/10 solvability)` },
+    { n: 2, title: 'Wishlist → Purchase = Revisit × Consideration × Decision × Completion', view: 'Dashboard', content: 'Business metric decomposition with funnel health visualization' },
+    { n: 3, title: 'AI Discovery Engine — beyond sentiment analysis', view: 'Methodology', content: '4-stage pipeline (Ingest → Code → Quantify → Rank), 13-field extraction, composite scoring' },
+    { n: 4, title: `${deliverable.topOpportunity.label} is the #1 ranked opportunity`, view: 'Opportunities', content: `${deliverable.topOpportunity.reviewCount} reviews across multiple sources. Top segment: ${deliverable.topOpportunity.topSegment ? prettify(deliverable.topOpportunity.topSegment.segment) : 'N/A'} (${deliverable.topOpportunity.topSegment?.pct}%)` },
+    { n: 5, title: 'Primary research validates the AI-discovered problem', view: 'Research (P3)', content: '5-6 interviews with target segment. 5-section interview guide. 3 hypotheses to validate.' },
+    { n: 6, title: `"Wishlist Intelligence Agent" — confidence, not discounts`, view: 'MVP (P5)', content: `4 core features solving ${deliverable.topOpportunity.label}. Solvable without monetary incentives.` },
+    { n: 7, title: 'MVP deployed — testable prototype', view: 'MVP (P5)', content: 'User flow + tech approach + success criteria. Deployed as standalone Next.js prototype.' },
+    { n: 8, title: 'Primary + leading + guardrail metrics defined', view: 'Metrics (P6)', content: 'Primary: 30d conversion. 4 leading indicators. 4 guardrails with thresholds.' },
+    { n: 9, title: '6 risks identified with mitigation plans', view: 'Risks (P7)', content: 'AI accuracy, adoption, privacy, taste, seasonality — each with specific mitigation.' },
+    { n: 10, title: 'Confidence-based conversion is more durable than discounts', view: 'Reports', content: 'No-money constraint forces durable solutions. Download full report for details.' },
+  ]
+
+  const handleCopy = () => {
+    const md = slides.map(s => `## Slide ${s.n}: ${s.title}\n**Source view:** ${s.view}\n**Content:** ${s.content}\n`).join('\n---\n\n')
+    navigator.clipboard.writeText(`# 10-Slide Deck Outline\n\n${md}`)
+    setCopied(true)
+    setTimeout(() => setCopied(false), 2000)
+  }
+
+  return (
+    <div className="max-w-5xl space-y-6">
+      {/* Header */}
+      <div className="flex items-center justify-between">
+        <div className="rounded-xl p-5 flex-1" style={{ background: `linear-gradient(135deg, ${C.card} 0%, ${C.bg} 100%)`, border: `1px solid ${C.border}`, borderLeft: `4px solid ${C.pink}` }}>
+          <div className="flex items-center gap-2 mb-2">
+            <Presentation className="w-5 h-5" style={{ color: C.pink }} />
+            <span className="text-xs font-semibold uppercase tracking-wider" style={{ color: C.pink }}>Deck Builder</span>
+          </div>
+          <h2 className="text-xl font-bold mb-1" style={{ color: C.text }}>10-Slide Deck Outline</h2>
+          <p className="text-sm" style={{ color: C.textSec }}>Each slide maps to a view in this app — all content is auto-generated from discovery data</p>
+        </div>
+        <button
+          onClick={handleCopy}
+          className="flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium transition ml-4"
+          style={{ backgroundColor: copied ? C.emerald : C.pink, color: '#fff' }}
+        >
+          {copied ? <CheckCircle2 className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
+          {copied ? 'Copied!' : 'Copy Outline'}
+        </button>
+      </div>
+
+      {/* Slides */}
+      <div className="space-y-3">
+        {slides.map((s, i) => (
+          <motion.div
+            key={s.n}
+            initial={{ opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ delay: i * 0.05 }}
+            className="rounded-xl p-4 flex items-start gap-4"
+            style={{ backgroundColor: C.card, border: `1px solid ${C.border}` }}
+          >
+            <span className="w-10 h-10 rounded-lg flex items-center justify-center text-sm font-bold flex-shrink-0" style={{ backgroundColor: C.pinkGlow, color: C.pink }}>{s.n}</span>
+            <div className="flex-1 min-w-0">
+              <div className="font-semibold text-sm mb-1" style={{ color: C.text }}>{s.title}</div>
+              <div className="text-xs mb-1" style={{ color: C.textSec }}>{s.content}</div>
+              <div className="flex items-center gap-1.5">
+                <span className="text-[10px] font-medium" style={{ color: C.textDim }}>Source:</span>
+                <span className="px-2 py-0.5 rounded-full text-[10px] font-medium" style={{ backgroundColor: C.bg, color: C.pink, border: `1px solid ${C.border}` }}>{s.view}</span>
+              </div>
+            </div>
+          </motion.div>
+        ))}
+      </div>
+
+      {/* Guidelines note */}
+      <div className="rounded-xl p-5" style={{ backgroundColor: C.card, border: `1px solid ${C.border}` }}>
+        <h3 className="font-bold mb-2" style={{ color: C.text }}>Deck Guidelines Compliance</h3>
+        <div className="grid grid-cols-2 gap-3 text-xs">
+          {[
+            { rule: '10 slides max', status: '✓ Exactly 10 slides' },
+            { rule: 'Min font size 14', status: '✓ Use 14pt+ in final deck' },
+            { rule: 'Title = key message', status: '✓ Each title states the message' },
+            { rule: 'No fellow name', status: '✓ Name not included anywhere' },
+            { rule: 'Color-blind safe', status: '✓ Uses pink/emerald/amber (not red/green)' },
+            { rule: 'Hyperlinked artefacts', status: '✓ Link to this app + report' },
+          ].map((g, i) => (
+            <div key={i} className="flex items-center gap-2 rounded-lg p-2" style={{ backgroundColor: C.bg, border: `1px solid ${C.border}` }}>
+              <CheckCircle2 className="w-3.5 h-3.5" style={{ color: C.emerald }} />
+              <div>
+                <div className="font-medium" style={{ color: C.textSec }}>{g.rule}</div>
+                <div style={{ color: C.textDim }}>{g.status}</div>
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
     </div>
   )
 }

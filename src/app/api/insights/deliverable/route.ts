@@ -191,6 +191,127 @@ export async function GET() {
     },
   ]
 
+  // ========== PART 3: USER RESEARCH ==========
+  const userResearch = {
+    targetSegment: `${segmentLabel} who save fashion items to their Myntra wishlist but don't purchase within 30 days`,
+    recruitmentCriteria: [
+      `Active Myntra user (has saved at least 3 items in the last 6 months)`,
+      `Self-identifies as ${segmentLabel.toLowerCase()} (mention occasion shopping / trend-following / etc.)`,
+      `Has at least 5 items currently in their wishlist`,
+      `Has NOT purchased more than 30% of their wishlisted items`,
+      `Willing to do a 20-minute video call`,
+    ],
+    interviewGuide: [
+      {
+        section: 'Warm-up (2 min)',
+        questions: [
+          'Tell me about your relationship with online fashion shopping.',
+          'How often do you use Myntra? What do you typically do on the app?',
+        ],
+      },
+      {
+        section: 'Wishlist behavior (5 min)',
+        questions: [
+          'Open your Myntra wishlist. How many items do you have saved?',
+          'Walk me through the last 3 items you saved. For each, what made you save it instead of buying it right away?',
+          'Of the items you have saved, which ones do you still intend to buy? Which ones are just "someday maybe"?',
+        ],
+      },
+      {
+        section: 'The blocker (5 min)',
+        questions: [
+          `Think about an item you saved but haven't bought. What's stopping you from buying it right now?`,
+          `Have you ever decided NOT to buy a wishlisted item? What made you reject it?`,
+          `On a scale of 1-10, how confident are you that this item will fit you? Look good on you? Suit the occasion?`,
+        ],
+      },
+      {
+        section: 'Outside-app behavior (5 min)',
+        questions: [
+          'Before buying a wishlisted item, what do you usually do OUTSIDE the Myntra app to help you decide?',
+          'Have you ever asked a friend, checked Instagram, visited a store, or watched a YouTube review? Walk me through that.',
+          'What information would you need inside the app to skip those external steps?',
+        ],
+      },
+      {
+        section: 'Solution reactions (3 min)',
+        questions: [
+          'If the app could tell you your exact size for any brand, would that make you buy more from your wishlist?',
+          'If the app showed you how to style an item for your occasion, would that help?',
+          'If the app could compare your saved items and tell you which to buy, would you use that?',
+        ],
+      },
+    ],
+    hypothesesToValidate: [
+      {
+        hypothesis: `${topOpp.label} is the primary blocker for ${segmentLabel.toLowerCase()}`,
+        fromAI: `${topOpp.count} reviews mention this blocker`,
+        validationMethod: 'Ask directly. Count how many interviewees mention it unprompted vs prompted.',
+        expectedOutcome: 'At least 4 of 5 interviewees mention this as a top-3 blocker',
+      },
+      {
+        hypothesis: `Users go outside the app to overcome this friction`,
+        fromAI: `${workarounds.length} workaround mentions in reviews`,
+        validationMethod: 'Ask what they do before buying. Listen for specific external actions.',
+        expectedOutcome: 'At least 3 of 5 interviewees describe at least one external workaround',
+      },
+      {
+        hypothesis: `${segmentLabel.toLowerCase()} would value a confidence-building feature`,
+        fromAI: 'Opportunity hypotheses extracted from reviews',
+        validationMethod: 'Show 3 solution concepts. Ask them to rank. Listen for enthusiasm vs indifference.',
+        expectedOutcome: 'At least 3 of 5 interviewees rank the confidence feature as #1 or #2',
+      },
+    ],
+    sampleSize: '5-6 interviews (saturate on one segment for depth, not breadth)',
+    timeline: 'Recruit: 3 days · Interview: 2 days · Synthesize: 1 day',
+  }
+
+  // ========== PART 5: MVP ==========
+  const mvp = {
+    concept: `"Wishlist Intelligence Agent" — an AI-powered feature that turns the wishlist from a passive bookmarking tool into an active decision assistant.`,
+    oneLiner: `For every wishlisted item, the agent surfaces what you need to decide: size confidence, styling ideas, occasion match, and how it compares to your other saved items.`,
+    formFactor: 'A feature within the Myntra app, surfaced at wishlist entry and on individual wishlist items',
+    coreFeatures: [
+      {
+        name: 'Size Confidence Indicator',
+        description: 'For each wishlisted item, show a confidence score (High/Medium/Low) based on your past purchases, returns, and stated measurements. If confidence is Low, suggest the size that\'s most likely to fit.',
+        solvesBlocker: topOpp.blocker,
+      },
+      {
+        name: 'Styling & Occasion Match',
+        description: 'For each item, show 2-3 styling ideas (complete looks) and tag the occasions it suits (office, wedding, casual, festival). "Will this work for a daytime wedding?" → instant answer.',
+        solvesBlocker: 'styling_doubt',
+      },
+      {
+        name: 'Wishlist Comparison View',
+        description: 'Select 2-3 saved items and see a side-by-side comparison: fit, fabric, occasion, price-per-wear. The agent recommends which to buy and which to drop.',
+        solvesBlocker: 'comparison_paralysis',
+      },
+      {
+        name: 'Decision Nudge (not push)',
+        description: 'After 7 days, if an item is still in your wishlist, the agent asks: "Still interested?" with options: Buy / Compare / Drop. This resolves decisions instead of leaving them open forever.',
+        solvesBlocker: 'wishlist_overwhelm',
+      },
+    ],
+    userFlow: [
+      'User saves an item to wishlist',
+      'Agent automatically analyzes: size confidence, styling options, occasion match',
+      'User revisits wishlist → sees confidence indicators + "AI insights" on each item',
+      'User can tap any item for a detailed confidence card',
+      'User can compare 2-3 items side-by-side',
+      'After 7 days, agent nudges: "Still interested in these 3 items?"',
+    ],
+    notInScope: [
+      'Discounts or price drops (no monetary incentives — constraint)',
+      'Social features (comments, sharing) — out of scope for MVP',
+      'Cross-app integration (Instagram, YouTube) — too complex for MVP',
+      'Full body measurement scanning — privacy risk, defer to v2',
+    ],
+    techApproach: 'AI agent (LLM-based) that analyzes the user\'s wishlist + purchase history + product data to generate personalized confidence insights. Deployed as a Next.js feature within the Myntra app.',
+    testUrl: 'MVP will be deployed as a standalone prototype for fellowship testing',
+    successCriteria: '40% of users who see the feature engage with it. 25% relative lift in decision rate vs control.',
+  }
+
   return NextResponse.json({
     success: true,
     deliverable: {
@@ -202,6 +323,8 @@ export async function GET() {
         topSegment: topSegment ? { segment: topSegment[0], count: topSegment[1], pct: Math.round((topSegment[1] / topOpp.reviews.length) * 100) } : null,
       },
       problemDefinition,
+      userResearch,
+      mvp,
       successMetrics,
       risks,
       generatedAt: new Date().toISOString(),
