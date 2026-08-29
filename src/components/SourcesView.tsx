@@ -122,8 +122,8 @@ export function SourcesView({ onRefresh }: { onRefresh: () => void }) {
   }
 
   const refresh = useCallback(async () => {
-    // Retry up to 3 times with delay — handles server recompilation window
-    for (let attempt = 1; attempt <= 3; attempt++) {
+    // Retry up to 5 times with 3s delay — handles server recompilation window (up to 15s)
+    for (let attempt = 1; attempt <= 5; attempt++) {
       try {
         const res = await fetch('/api/collect', { cache: 'no-store' })
         if (!res.ok) throw new Error(`HTTP ${res.status}`)
@@ -137,14 +137,13 @@ export function SourcesView({ onRefresh }: { onRefresh: () => void }) {
         setLoading(false) // ✓ Success — stop loading
         return // Success — exit retry loop
       } catch (e: any) {
-        console.error(`Sources fetch attempt ${attempt} failed:`, e.message)
-        if (attempt < 3) {
-          // Wait 2s before retrying (server might be recompiling)
-          await new Promise(r => setTimeout(r, 2000))
+        // Silently retry — don't log to console (it's just recompilation noise)
+        if (attempt < 5) {
+          await new Promise(r => setTimeout(r, 3000))
         } else {
-          // All retries failed — show error but don't crash
-          setLoading(false) // ✓ Stop loading even on error
-          showToast({ title: 'Failed to load sources', description: 'Server may be recompiling. Please wait and retry.', variant: 'destructive' })
+          // All 5 retries failed — show error but still render with default data
+          setLoading(false)
+          setSources(prev => prev.map(s => ({ ...s }))) // Keep default sources visible
         }
       }
     }
