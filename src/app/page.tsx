@@ -10,7 +10,7 @@ import {
   Radio, Github, Calendar, Activity, FileText, Copy,
   TrendingDown, Minus, Share2, Download, Hash, FileDown,
   GitCompare, X, BookOpen, HelpCircle, Keyboard, GitBranch,
-  Workflow, Code, Calculator
+  Workflow, Code, Calculator, Store, Quote, Filter as FilterIcon
 } from 'lucide-react'
 import {
   BarChart, Bar, PieChart, Pie, Cell, XAxis, YAxis,
@@ -97,7 +97,7 @@ function prettify(str: string): string {
 // ============================================================================
 // MAIN
 // ============================================================================
-type View = 'dashboard' | 'opportunities' | 'insights' | 'sources' | 'reviews' | 'askai' | 'segments' | 'reports' | 'methodology'
+type View = 'dashboard' | 'opportunities' | 'insights' | 'sources' | 'reviews' | 'askai' | 'segments' | 'reports' | 'methodology' | 'competitors' | 'verbatims'
 
 export default function Home() {
   const [view, setView] = useState<View>('dashboard')
@@ -135,6 +135,8 @@ export default function Home() {
     { id: 'reviews', label: 'Reviews', icon: MessageSquare, desc: 'Explore feedback' },
     { id: 'askai', label: 'Ask AI', icon: Sparkles, desc: 'Chat with data' },
     { id: 'segments', label: 'Segments', icon: Users, desc: 'User behavior cuts' },
+    { id: 'competitors', label: 'Competitors', icon: Store, desc: 'Outside app behavior' },
+    { id: 'verbatims', label: 'Verbatims', icon: Quote, desc: 'Quote library' },
     { id: 'reports', label: 'Reports', icon: FileDown, desc: 'Download report' },
     { id: 'methodology', label: 'Methodology', icon: BookOpen, desc: 'How it works' },
   ]
@@ -244,6 +246,8 @@ export default function Home() {
                 {view === 'segments' && 'How behaviors differ across user segments'}
                 {view === 'reports' && 'Generate and download PM fellowship report'}
                 {view === 'methodology' && 'How the discovery engine works — pipeline & scoring'}
+                {view === 'competitors' && 'What users do outside Myntra — competitor mentions'}
+                {view === 'verbatims' && 'Searchable quote library — organized by blocker'}
               </p>
             </div>
             {data?.overview && (
@@ -301,6 +305,8 @@ export default function Home() {
                 {view === 'segments' && <SegmentsView data={data} />}
                 {view === 'reports' && <ReportsView />}
                 {view === 'methodology' && <MethodologyView />}
+                {view === 'competitors' && <CompetitorsView />}
+                {view === 'verbatims' && <VerbatimsView />}
               </motion.div>
             </AnimatePresence>
           )}
@@ -596,9 +602,11 @@ function MethodologyView() {
 // ============================================================================
 function DashboardView({ data }: { data: InsightsData | null }) {
   const [trend, setTrend] = useState<{ date: string; positive: number; negative: number; neutral: number; mixed: number; total: number }[]>([])
+  const [funnel, setFunnel] = useState<any[]>([])
 
   useEffect(() => {
     fetch('/api/insights/trend').then(r => r.json()).then(json => setTrend(json.trend || [])).catch(() => {})
+    fetch('/api/insights/funnel').then(r => r.json()).then(json => setFunnel(json.funnel || [])).catch(() => {})
   }, [])
 
   if (!data) return null
@@ -755,6 +763,65 @@ function DashboardView({ data }: { data: InsightsData | null }) {
               <Area type="monotone" dataKey="negative" stroke={C.red} strokeWidth={2} fill="url(#negGrad)" />
             </AreaChart>
           </ResponsiveContainer>
+        </ChartCard>
+      )}
+
+      {/* Funnel Health Visualization */}
+      {funnel.length > 0 && (
+        <ChartCard title="Funnel Health — Where Users Drop Off" subtitle="From discovery to purchase — supports metric decomposition (Part 2)">
+          <div className="space-y-2 mt-3">
+            {funnel.map((stage, i) => {
+              const maxCount = Math.max(...funnel.map(s => s.count))
+              const widthPct = (stage.count / maxCount) * 100
+              const isLeak = i > 0 && stage.count < funnel[i - 1].count
+              return (
+                <motion.div
+                  key={stage.stage}
+                  initial={{ opacity: 0, x: -10 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  transition={{ delay: i * 0.08 }}
+                  className="relative"
+                >
+                  <div className="flex items-center gap-3 mb-1">
+                    <div className="w-32 text-xs font-medium flex-shrink-0" style={{ color: C.textSec }}>{stage.label}</div>
+                    <div className="flex-1 h-9 rounded-lg overflow-hidden relative" style={{ backgroundColor: C.bg, border: `1px solid ${C.border}` }}>
+                      <motion.div
+                        initial={{ width: 0 }}
+                        animate={{ width: `${widthPct}%` }}
+                        transition={{ delay: i * 0.08 + 0.2, duration: 0.5, ease: 'easeOut' }}
+                        className="h-full rounded-lg flex items-center px-3"
+                        style={{
+                          background: `linear-gradient(90deg, ${C.pink} 0%, ${C.pinkDim} 100%)`,
+                        }}
+                      >
+                        <span className="text-xs font-bold text-white">{stage.count}</span>
+                        <span className="text-xs text-white/70 ml-2">({stage.pct}%)</span>
+                      </motion.div>
+                    </div>
+                    {isLeak && (
+                      <div className="flex items-center gap-1 text-xs flex-shrink-0" style={{ color: C.red }}>
+                        <TrendingDown className="w-3 h-3" />
+                        <span>{stage.dropOff}%</span>
+                      </div>
+                    )}
+                  </div>
+                  {stage.topBlockers && stage.topBlockers.length > 0 && (
+                    <div className="flex items-center gap-2 ml-32 mb-1">
+                      <span className="text-[10px]" style={{ color: C.textDim }}>Top blockers:</span>
+                      {stage.topBlockers.map((b: any, j: number) => (
+                        <span key={j} className="px-1.5 py-0.5 rounded text-[10px]" style={{ backgroundColor: C.pinkGlow, color: C.pink }}>
+                          {prettify(b.blocker)} ({b.count})
+                        </span>
+                      ))}
+                    </div>
+                  )}
+                </motion.div>
+              )
+            })}
+          </div>
+          <div className="mt-4 pt-3 text-xs" style={{ borderTop: `1px solid ${C.border}`, color: C.textDim }}>
+            Each stage shows review count + drop-off from previous stage. Top blockers per stage reveal where to intervene.
+          </div>
         </ChartCard>
       )}
     </div>
@@ -1856,6 +1923,238 @@ const tooltipStyle = {
   borderRadius: '12px',
   fontSize: '13px',
   color: C.text,
+}
+
+// ============================================================================
+// COMPETITORS VIEW — what users do outside Myntra
+// ============================================================================
+function CompetitorsView() {
+  const [competitors, setCompetitors] = useState<any[]>([])
+  const [loading, setLoading] = useState(true)
+
+  useEffect(() => {
+    fetch('/api/insights/competitors')
+      .then(r => r.json())
+      .then(json => { setCompetitors(json.competitors || []); setLoading(false) })
+      .catch(() => setLoading(false))
+  }, [])
+
+  if (loading) return <div className="flex justify-center py-20"><RefreshCw className="w-8 h-8 animate-spin" style={{ color: C.pink }} /></div>
+  if (competitors.length === 0) return <div className="text-center py-20" style={{ color: C.textDim }}>No competitor mentions found.</div>
+
+  return (
+    <div className="max-w-6xl space-y-6">
+      {/* Intro */}
+      <div className="rounded-xl p-5" style={{ backgroundColor: C.card, border: `1px solid ${C.border}`, borderLeft: `4px solid ${C.pink}` }}>
+        <div className="flex items-start gap-3">
+          <div className="w-10 h-10 rounded-lg flex items-center justify-center flex-shrink-0" style={{ backgroundColor: C.pinkGlow }}>
+            <Store className="w-5 h-5" style={{ color: C.pink }} />
+          </div>
+          <div>
+            <h2 className="font-bold mb-1" style={{ color: C.text }}>What Users Do Outside Myntra</h2>
+            <p className="text-sm leading-relaxed" style={{ color: C.textSec }}>
+              Tracks mentions of competitor brands and external platforms in user feedback. Each mention is a signal of an unmet in-app need —
+              users go elsewhere when Myntra doesn't provide what they need to decide.
+            </p>
+          </div>
+        </div>
+      </div>
+
+      {/* Competitor cards grid */}
+      <div className="grid grid-cols-2 gap-4">
+        {competitors.map((comp, i) => {
+          const totalSent = comp.sentimentBreakdown.positive + comp.sentimentBreakdown.negative + comp.sentimentBreakdown.neutral + comp.sentimentBreakdown.mixed
+          const negPct = totalSent > 0 ? Math.round((comp.sentimentBreakdown.negative / totalSent) * 100) : 0
+          return (
+            <motion.div
+              key={comp.name}
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: i * 0.06 }}
+              className="rounded-xl p-5"
+              style={{ backgroundColor: C.card, border: `1px solid ${C.border}` }}
+            >
+              <div className="flex items-start justify-between mb-3">
+                <div>
+                  <div className="flex items-center gap-2 mb-1">
+                    <span className="text-lg font-bold" style={{ color: C.text }}>{comp.name}</span>
+                    {i === 0 && <span className="px-2 py-0.5 rounded-full text-[10px] font-bold" style={{ backgroundColor: C.pink, color: '#fff' }}>TOP</span>}
+                  </div>
+                  <div className="text-xs" style={{ color: C.textDim }}>
+                    {comp.mentionCount} mentions · {comp.pct}% of all reviews
+                  </div>
+                </div>
+                <div className="text-right">
+                  <div className="text-2xl font-bold" style={{ color: C.pink }}>{comp.mentionCount}</div>
+                </div>
+              </div>
+
+              {/* Sentiment breakdown bar */}
+              {totalSent > 0 && (
+                <div className="mb-3">
+                  <div className="flex h-2 rounded-full overflow-hidden" style={{ backgroundColor: C.border }}>
+                    <div style={{ width: `${(comp.sentimentBreakdown.positive / totalSent) * 100}%`, backgroundColor: C.emerald }} />
+                    <div style={{ width: `${(comp.sentimentBreakdown.negative / totalSent) * 100}%`, backgroundColor: C.red }} />
+                    <div style={{ width: `${(comp.sentimentBreakdown.neutral / totalSent) * 100}%`, backgroundColor: C.textDim }} />
+                    <div style={{ width: `${(comp.sentimentBreakdown.mixed / totalSent) * 100}%`, backgroundColor: C.amber }} />
+                  </div>
+                  <div className="text-[10px] mt-1" style={{ color: C.textDim }}>{negPct}% negative sentiment</div>
+                </div>
+              )}
+
+              {/* Top blockers */}
+              {comp.topBlockers && comp.topBlockers.length > 0 && (
+                <div className="mb-3">
+                  <div className="text-[10px] font-semibold uppercase tracking-wider mb-1.5" style={{ color: C.textDim }}>Associated blockers</div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {comp.topBlockers.map((b: any, j: number) => (
+                      <span key={j} className="px-2 py-0.5 rounded-full text-[10px] font-medium" style={{ backgroundColor: C.bg, color: C.textSec, border: `1px solid ${C.border}` }}>
+                        {prettify(b.blocker)} ({b.count})
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* Sample verbatims */}
+              {comp.verbatims && comp.verbatims.length > 0 && (
+                <div className="pt-3" style={{ borderTop: `1px solid ${C.border}` }}>
+                  <div className="text-[10px] font-semibold uppercase tracking-wider mb-1.5" style={{ color: C.textDim }}>Sample mentions</div>
+                  <div className="space-y-1.5">
+                    {comp.verbatims.slice(0, 2).map((v: any, j: number) => (
+                      <div key={j} className="text-xs rounded p-2" style={{ backgroundColor: C.bg, border: `1px solid ${C.border}` }}>
+                        <p className="italic" style={{ color: C.textSec }}>"{v.text}"</p>
+                        <span className="text-[10px]" style={{ color: C.textDim }}>— {v.source}</span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </motion.div>
+          )
+        })}
+      </div>
+    </div>
+  )
+}
+
+// ============================================================================
+// VERBATIMS VIEW — searchable quote library
+// ============================================================================
+function VerbatimsView() {
+  const [grouped, setGrouped] = useState<any[]>([])
+  const [loading, setLoading] = useState(true)
+  const [search, setSearch] = useState('')
+  const [filterBlocker, setFilterBlocker] = useState('all')
+  const searchRef = useRef<HTMLInputElement | null>(null)
+
+  const fetchVerbatims = useCallback(() => {
+    setLoading(true)
+    const params = new URLSearchParams()
+    if (filterBlocker !== 'all') params.set('blocker', filterBlocker)
+    if (search) params.set('search', search)
+    fetch(`/api/insights/verbatims?${params}`)
+      .then(r => r.json())
+      .then(json => { setGrouped(json.grouped || []); setLoading(false) })
+      .catch(() => setLoading(false))
+  }, [filterBlocker, search])
+
+  useEffect(() => { fetchVerbatims() }, [fetchVerbatims])
+
+  // Collect all blocker types for the filter
+  const allBlockers = ['all', 'fit_uncertainty', 'size_confusion', 'styling_doubt', 'price_anxiety', 'comparison_paralysis', 'wishlist_overwhelm', 'social_proof_absence', 'quality_doubt', 'delivery_concern', 'none']
+
+  return (
+    <div className="max-w-5xl space-y-4">
+      {/* Search + filters */}
+      <div className="flex items-center gap-2 flex-wrap">
+        <div className="relative flex-1 min-w-[240px]">
+          <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2" style={{ color: C.textDim }} />
+          <input
+            ref={searchRef}
+            type="text"
+            value={search}
+            onChange={e => setSearch(e.target.value)}
+            placeholder="Search verbatims... (press / to focus)"
+            className="w-full pl-9 pr-3 py-2 rounded-lg text-sm outline-none transition"
+            style={{ backgroundColor: C.card, color: C.text, border: `1px solid ${C.border}` }}
+          />
+          {search && (
+            <button onClick={() => setSearch('')} className="absolute right-2 top-1/2 -translate-y-1/2" style={{ color: C.textDim }}>
+              <X className="w-4 h-4" />
+            </button>
+          )}
+        </div>
+      </div>
+      <div className="flex items-center gap-2 flex-wrap">
+        <Filter className="w-4 h-4" style={{ color: C.textDim }} />
+        {allBlockers.map(f => (
+          <button key={f} onClick={() => setFilterBlocker(f)}
+            className="px-3 py-1.5 rounded-full text-xs font-medium transition"
+            style={{
+              backgroundColor: filterBlocker === f ? C.pink : C.card,
+              color: filterBlocker === f ? '#fff' : C.textSec,
+              border: `1px solid ${filterBlocker === f ? C.pink : C.border}`,
+            }}>
+            {f === 'all' ? 'All' : f === 'none' ? 'No Blocker' : prettify(f)}
+          </button>
+        ))}
+      </div>
+
+      {loading ? (
+        <div className="flex justify-center py-20"><RefreshCw className="w-8 h-8 animate-spin" style={{ color: C.pink }} /></div>
+      ) : grouped.length === 0 ? (
+        <div className="text-center py-20" style={{ color: C.textDim }}>
+          <Quote className="w-10 h-10 mx-auto mb-3 opacity-40" />
+          <div className="text-sm">No verbatims match your filters.</div>
+        </div>
+      ) : (
+        <div className="space-y-5">
+          {grouped.map((group, i) => (
+            <motion.div
+              key={group.blocker}
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: i * 0.05 }}
+              className="rounded-xl p-5"
+              style={{ backgroundColor: C.card, border: `1px solid ${C.border}` }}
+            >
+              <div className="flex items-center justify-between mb-3">
+                <div className="flex items-center gap-2">
+                  <Quote className="w-4 h-4" style={{ color: C.pink }} />
+                  <h3 className="font-bold text-sm" style={{ color: C.text }}>{group.label}</h3>
+                </div>
+                <span className="px-2 py-0.5 rounded-full text-xs font-medium" style={{ backgroundColor: C.pinkGlow, color: C.pink }}>
+                  {group.count} {group.count === 1 ? 'quote' : 'quotes'}
+                </span>
+              </div>
+              <div className="space-y-2">
+                {group.reviews.map((r: any, j: number) => (
+                  <div key={j} className="rounded-lg p-3" style={{ backgroundColor: C.bg, border: `1px solid ${C.border}` }}>
+                    <p className="text-sm italic leading-relaxed" style={{ color: C.textSec }}>"{r.reviewText}"</p>
+                    <div className="flex items-center gap-2 mt-2 flex-wrap">
+                      {r.sentiment && (
+                        <span className="px-1.5 py-0.5 rounded-full text-[10px] font-medium"
+                          style={{ backgroundColor: (SENTIMENT_COLORS[r.sentiment] || C.textDim) + '20', color: SENTIMENT_COLORS[r.sentiment] || C.textDim }}>
+                          {r.sentiment}
+                        </span>
+                      )}
+                      {r.category && (
+                        <span className="px-1.5 py-0.5 rounded-full text-[10px] font-medium" style={{ backgroundColor: C.border, color: C.textSec }}>
+                          {prettify(r.category)}
+                        </span>
+                      )}
+                      <span className="text-[10px]" style={{ color: C.textDim }}>{r.sourceLabel}</span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </motion.div>
+          ))}
+        </div>
+      )}
+    </div>
+  )
 }
 
 // ============================================================================

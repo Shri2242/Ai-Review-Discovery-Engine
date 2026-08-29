@@ -255,3 +255,74 @@ Key files added/modified:
 - `src/app/page.tsx` — MODIFIED: Added MethodologyView (9th view), HelpOverlay component, BookOpen/HelpCircle/Keyboard/GitBranch/Workflow/Code/Calculator icons, showHelp state, "?" and Escape keyboard shortcuts, Help button in header
 
 Current app state: 9 views, 62/62 reviews processed, 9 opportunities, 7 API endpoints, dark bold theme with animations, keyboard shortcuts, and help overlay
+
+---
+Task ID: 6
+Agent: Main (Z.ai Code) — Auto-review cron (round 4)
+Task: QA testing + Funnel Health chart + Competitors view + Verbatims Library view
+
+Work Log:
+- Read worklog.md to understand prior progress (Tasks 1-5 completed, 9 views, 62/62 reviews processed)
+- Performed QA testing via agent-browser across all 9 views — all rendering correctly
+- All APIs returning 200, no errors in dev log
+- App is stable, so focused on adding 3 new high-value views that directly answer brief questions
+
+- **NEW API: /api/insights/funnel** — funnel health visualization data
+  - Returns funnel stages (discovery → post_purchase) with count, %, drop-off rate, conversion rate
+  - Sentiment breakdown per stage (positive/negative counts)
+  - Top blockers per stage (top 2)
+  - Supports Part 2 metric decomposition
+
+- **NEW API: /api/insights/competitors** — tracks competitor mentions
+  - Scans reviews for mentions of: Zara, Amazon, Flipkart, AJIO, Nykaa, Local Store, Instagram, YouTube
+  - Returns mention count, %, sentiment breakdown, top associated blockers, sample verbatims
+  - Directly answers brief Q6: "What information do users seek outside Myntra/AJIO before purchasing?"
+
+- **NEW API: /api/insights/verbatims** — searchable quote library
+  - Filterable by blocker, category, sentiment
+  - Full-text search across reviewText, title, summary
+  - Groups results by blocker for organized display
+  - Returns up to 10 verbatims per group
+
+- **NEW CHART: Funnel Health** on Dashboard
+  - Horizontal funnel bars showing review count per stage
+  - Animated width fill with pink gradient
+  - Drop-off % indicators with red TrendingDown icon
+  - Top blockers per stage shown as pink pills
+  - Supports Part 2 metric decomposition (visualizes where users drop off)
+
+- **NEW VIEW: Competitors** (8th nav item) — what users do outside Myntra
+  - Intro card explaining the insight: "each mention is a signal of an unmet in-app need"
+  - 2-column grid of competitor cards
+  - Each card shows: name, mention count, % of total, TOP badge for #1
+  - Sentiment breakdown bar (positive/negative/neutral/mixed)
+  - Associated blockers as pills
+  - Sample verbatim mentions
+  - Directly answers brief Q6
+
+- **NEW VIEW: Verbatims** (9th nav item) — searchable quote library
+  - Search input with "/" keyboard shortcut
+  - 11 blocker filter pills (all, fit_uncertainty, size_confusion, etc.)
+  - Quotes grouped by blocker with count badges
+  - Each quote shows: text, sentiment badge, category badge, source
+  - Empty state with Quote icon
+  - "Gold for the deck" — PM can find quotable evidence instantly
+
+- All 11 views verified via agent-browser
+- Tested: funnel chart renders on Dashboard, Competitors view shows 5 competitor groups, Verbatims view shows 10 groups with 62 total quotes, search filters correctly
+
+Stage Summary:
+- **11 views total** (was 9): Dashboard, Opportunities, Insights, Sources, Reviews, Ask AI, Segments, Competitors, Verbatims, Reports, Methodology
+- **Funnel Health chart** on Dashboard — visualizes where users drop off in the journey
+- **Competitors view** — tracks what users do outside Myntra (answers brief Q6)
+- **Verbatims view** — searchable, filterable quote library organized by blocker
+- **3 new API endpoints**: /api/insights/funnel, /api/insights/competitors, /api/insights/verbatims
+- Directly supports fellowship brief: Q6 (outside app behavior), Part 2 (metric decomposition), deck evidence (verbatim library)
+
+Key files added/modified:
+- `src/app/api/insights/funnel/route.ts` — NEW: Funnel health data with drop-off rates
+- `src/app/api/insights/competitors/route.ts` — NEW: Competitor mention tracking
+- `src/app/api/insights/verbatims/route.ts` — NEW: Searchable verbatim library
+- `src/app/page.tsx` — MODIFIED: Added CompetitorsView, VerbatimsView, Funnel chart on Dashboard, Store/Quote icons, 'competitors'/'verbatims' to View type and navItems
+
+Current app state: 11 views, 62/62 reviews processed, 9 opportunities, 10 API endpoints, dark bold theme with funnel chart, competitor tracking, and verbatim library
