@@ -1,17 +1,21 @@
 'use client'
 
 import { useState, useEffect, useCallback } from 'react'
+import { motion, AnimatePresence } from 'framer-motion'
 import {
   LayoutDashboard, Target, MessageSquare, Users, Sparkles,
   Zap, TrendingUp, AlertTriangle, Lightbulb, Search,
   ArrowRight, RefreshCw, ExternalLink, ChevronRight,
   CheckCircle2, Clock, Database, Filter, Plus, Play,
-  Radio, Github, Calendar, Activity
+  Radio, Github, Calendar, Activity, FileText, Copy,
+  TrendingDown, Minus, Share2, Download, Hash
 } from 'lucide-react'
 import {
   BarChart, Bar, PieChart, Pie, Cell, XAxis, YAxis,
   CartesianGrid, Tooltip, ResponsiveContainer,
-  ScatterChart, Scatter, ZAxis, ReferenceArea
+  ScatterChart, Scatter, ZAxis, ReferenceArea,
+  AreaChart, Area, RadarChart, PolarGrid, PolarAngleAxis,
+  PolarRadiusAxis, Radar, LineChart, Line, Legend
 } from 'recharts'
 
 // ============================================================================
@@ -91,7 +95,7 @@ function prettify(str: string): string {
 // ============================================================================
 // MAIN
 // ============================================================================
-type View = 'dashboard' | 'opportunities' | 'sources' | 'reviews' | 'askai' | 'segments'
+type View = 'dashboard' | 'opportunities' | 'insights' | 'sources' | 'reviews' | 'askai' | 'segments'
 
 export default function Home() {
   const [view, setView] = useState<View>('dashboard')
@@ -123,6 +127,7 @@ export default function Home() {
   const navItems: { id: View; label: string; icon: any; desc: string }[] = [
     { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard, desc: 'Overview & trends' },
     { id: 'opportunities', label: 'Opportunities', icon: Target, desc: 'Ranked & compared' },
+    { id: 'insights', label: 'Insights', icon: FileText, desc: 'Executive summary' },
     { id: 'sources', label: 'Sources', icon: Radio, desc: 'Data collectors' },
     { id: 'reviews', label: 'Reviews', icon: MessageSquare, desc: 'Explore feedback' },
     { id: 'askai', label: 'Ask AI', icon: Sparkles, desc: 'Chat with data' },
@@ -204,6 +209,7 @@ export default function Home() {
               <p className="text-sm" style={{ color: C.textSec }}>
                 {view === 'dashboard' && 'Overview of feedback analysis and key metrics'}
                 {view === 'opportunities' && 'Ranked opportunity areas — beyond sentiment analysis'}
+                {view === 'insights' && 'Automated executive summary with trend detection'}
                 {view === 'sources' && 'Data collectors and automated collection schedule'}
                 {view === 'reviews' && 'Explore individual reviews with AI-extracted insights'}
                 {view === 'askai' && 'Ask questions about the feedback — powered by RAG'}
@@ -238,14 +244,23 @@ export default function Home() {
               <RefreshCw className="w-8 h-8 animate-spin" style={{ color: C.pink }} />
             </div>
           ) : (
-            <>
-              {view === 'dashboard' && <DashboardView data={data} />}
-              {view === 'opportunities' && <OpportunitiesView data={data} />}
-              {view === 'sources' && <SourcesView onRefresh={fetchInsights} />}
-              {view === 'reviews' && <ReviewsView />}
-              {view === 'askai' && <AskAIView />}
-              {view === 'segments' && <SegmentsView data={data} />}
-            </>
+            <AnimatePresence mode="wait">
+              <motion.div
+                key={view}
+                initial={{ opacity: 0, y: 8 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -8 }}
+                transition={{ duration: 0.2, ease: 'easeOut' }}
+              >
+                {view === 'dashboard' && <DashboardView data={data} />}
+                {view === 'opportunities' && <OpportunitiesView data={data} />}
+                {view === 'insights' && <InsightsView />}
+                {view === 'sources' && <SourcesView onRefresh={fetchInsights} />}
+                {view === 'reviews' && <ReviewsView />}
+                {view === 'askai' && <AskAIView />}
+                {view === 'segments' && <SegmentsView data={data} />}
+              </motion.div>
+            </AnimatePresence>
           )}
         </div>
       </main>
@@ -257,6 +272,12 @@ export default function Home() {
 // DASHBOARD
 // ============================================================================
 function DashboardView({ data }: { data: InsightsData | null }) {
+  const [trend, setTrend] = useState<{ date: string; positive: number; negative: number; neutral: number; mixed: number; total: number }[]>([])
+
+  useEffect(() => {
+    fetch('/api/insights/trend').then(r => r.json()).then(json => setTrend(json.trend || [])).catch(() => {})
+  }, [])
+
   if (!data) return null
   const sentimentData = Object.entries(data.sentimentBreakdown).map(([name, value]) => ({ name: prettify(name), value, key: name }))
   const categoryData = Object.entries(data.categoryBreakdown).map(([name, value]) => ({ name: prettify(name), value })).sort((a, b) => b.value - a.value)
@@ -266,6 +287,12 @@ function DashboardView({ data }: { data: InsightsData | null }) {
   const topOpp = data.opportunities[0]
   const negCount = data.sentimentBreakdown.negative || 0
   const posCount = data.sentimentBreakdown.positive || 0
+
+  // Format trend dates for display
+  const trendFormatted = trend.map(t => ({
+    ...t,
+    dateLabel: new Date(t.date).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
+  }))
 
   return (
     <div className="space-y-6 max-w-6xl">
@@ -381,6 +408,32 @@ function DashboardView({ data }: { data: InsightsData | null }) {
           })}
         </div>
       </ChartCard>
+
+      {/* Sentiment trend over time */}
+      {trendFormatted.length > 0 && (
+        <ChartCard title="Sentiment Trend — Last 30 Days" subtitle="How feedback tone has evolved over time">
+          <ResponsiveContainer width="100%" height={280}>
+            <AreaChart data={trendFormatted} margin={{ left: 0, right: 20, top: 10, bottom: 5 }}>
+              <defs>
+                <linearGradient id="posGrad" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="5%" stopColor={C.emerald} stopOpacity={0.4} />
+                  <stop offset="95%" stopColor={C.emerald} stopOpacity={0} />
+                </linearGradient>
+                <linearGradient id="negGrad" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="5%" stopColor={C.red} stopOpacity={0.4} />
+                  <stop offset="95%" stopColor={C.red} stopOpacity={0} />
+                </linearGradient>
+              </defs>
+              <CartesianGrid strokeDasharray="3 3" stroke={C.border} />
+              <XAxis dataKey="dateLabel" tick={{ fontSize: 11, fill: C.textDim }} />
+              <YAxis tick={{ fontSize: 12, fill: C.textDim }} />
+              <Tooltip contentStyle={tooltipStyle} />
+              <Area type="monotone" dataKey="positive" stroke={C.emerald} strokeWidth={2} fill="url(#posGrad)" />
+              <Area type="monotone" dataKey="negative" stroke={C.red} strokeWidth={2} fill="url(#negGrad)" />
+            </AreaChart>
+          </ResponsiveContainer>
+        </ChartCard>
+      )}
     </div>
   )
 }
@@ -390,10 +443,18 @@ function DashboardView({ data }: { data: InsightsData | null }) {
 // ============================================================================
 function OpportunitiesView({ data }: { data: InsightsData | null }) {
   const [selected, setSelected] = useState<Opportunity | null>(null)
+  const [copied, setCopied] = useState(false)
   if (!data || data.opportunities.length === 0)
     return <div className="text-center py-20" style={{ color: C.textDim }}>No opportunities yet. Run the AI pipeline.</div>
 
   const matrixData = data.opportunities.map(o => ({ name: o.label, x: o.solvability, y: o.impact, z: o.reviewCount, blocker: o.blockerType }))
+
+  const handleExport = (opp: Opportunity) => {
+    const md = `# Opportunity: ${opp.label}\n\n**Composite Score:** ${opp.compositeScore}/100\n**Solvability (without money):** ${opp.solvability}/10\n**Category:** ${prettify(opp.category)}\n\n## Score Breakdown\n- Frequency: ${opp.frequency}/30\n- Funnel Specificity: ${opp.funnelSpecificity}/30\n- Cross-Source Corroboration: ${opp.crossSource} sources\n- Metric Relevance: ${opp.metricRelevance}%\n\n## Evidence\n${opp.verbatims.map(v => `- "${v.text}" — *${v.sourceLabel}*`).join('\n')}\n`
+    navigator.clipboard.writeText(md)
+    setCopied(true)
+    setTimeout(() => setCopied(false), 2000)
+  }
 
   return (
     <div className="space-y-6 max-w-6xl">
@@ -533,7 +594,17 @@ function OpportunitiesView({ data }: { data: InsightsData | null }) {
                 {selected.reviewCount} reviews · {selected.crossSource} sources · {selected.funnelSpecificity}% funnel-specific
               </p>
             </div>
-            <button onClick={() => setSelected(null)} style={{ color: C.textDim }}>✕</button>
+            <div className="flex items-center gap-2">
+              <button
+                onClick={() => handleExport(selected)}
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition"
+                style={{ backgroundColor: copied ? C.emerald : C.pinkGlow, color: copied ? '#fff' : C.pink, border: `1px solid ${copied ? C.emerald : 'transparent'}` }}
+              >
+                {copied ? <CheckCircle2 className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+                {copied ? 'Copied!' : 'Export'}
+              </button>
+              <button onClick={() => setSelected(null)} style={{ color: C.textDim }}>✕</button>
+            </div>
           </div>
           <div className="grid grid-cols-4 gap-3 mb-5">
             <ScoreTile label="Frequency" value={selected.frequency} max={30} />
@@ -560,6 +631,265 @@ function OpportunitiesView({ data }: { data: InsightsData | null }) {
       )}
     </div>
   )
+}
+
+// ============================================================================
+// INSIGHTS VIEW — automated executive summary with trend detection
+// ============================================================================
+interface SummaryData {
+  totalReviews: number
+  thisWeekCount: number
+  lastWeekCount: number
+  sentimentTrend: string
+  negThisWeek: number
+  negLastWeek: number
+  executiveSummary: string
+  topCategories: { category: string; count: number }[]
+  topBlockers: {
+    blocker: string; label: string; count: number; pct: number;
+    verbatims: { text: string; source: string; date: string }[];
+    workarounds: string[]; opportunities: string[];
+    topSegment: { segment: string; pct: number } | null;
+  }[]
+  workaroundPatterns: { pattern: string; count: number; examples: string[] }[]
+  bookmarkRate: number
+  metricRelevantCount: number
+  metricRelevantPct: number
+  generatedAt: string
+}
+
+function InsightsView() {
+  const [summary, setSummary] = useState<SummaryData | null>(null)
+  const [loading, setLoading] = useState(true)
+  const [copied, setCopied] = useState(false)
+
+  useEffect(() => {
+    fetch('/api/insights/summary')
+      .then(r => r.json())
+      .then(json => { setSummary(json.summary); setLoading(false) })
+      .catch(() => setLoading(false))
+  }, [])
+
+  const handleCopy = () => {
+    if (!summary) return
+    const md = generateMarkdown(summary)
+    navigator.clipboard.writeText(md)
+    setCopied(true)
+    setTimeout(() => setCopied(false), 2000)
+  }
+
+  if (loading) {
+    return <div className="flex justify-center py-20"><RefreshCw className="w-8 h-8 animate-spin" style={{ color: C.pink }} /></div>
+  }
+  if (!summary) {
+    return <div className="text-center py-20" style={{ color: C.textDim }}>No insights yet. Run the AI pipeline first.</div>
+  }
+
+  const trendIcon = summary.sentimentTrend === 'improving' ? TrendingUp : summary.sentimentTrend === 'worsening' ? TrendingDown : Minus
+  const trendColor = summary.sentimentTrend === 'improving' ? C.emerald : summary.sentimentTrend === 'worsening' ? C.red : C.textSec
+  const TrendIcon = trendIcon
+
+  return (
+    <div className="max-w-5xl space-y-6">
+      {/* Header with actions */}
+      <div className="flex items-center justify-between">
+        <div>
+          <div className="flex items-center gap-2 mb-1">
+            <FileText className="w-5 h-5" style={{ color: C.pink }} />
+            <span className="text-xs font-medium" style={{ color: C.textDim }}>
+              Generated {new Date(summary.generatedAt).toLocaleString()}
+            </span>
+          </div>
+        </div>
+        <button
+          onClick={handleCopy}
+          className="flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium transition"
+          style={{ backgroundColor: copied ? C.emerald : C.card, color: copied ? '#fff' : C.text, border: `1px solid ${copied ? C.emerald : C.border}` }}
+        >
+          {copied ? <CheckCircle2 className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
+          {copied ? 'Copied!' : 'Copy as Markdown'}
+        </button>
+      </div>
+
+      {/* Executive summary banner */}
+      <motion.div
+        initial={{ opacity: 0, scale: 0.98 }}
+        animate={{ opacity: 1, scale: 1 }}
+        transition={{ duration: 0.3 }}
+        className="rounded-xl p-6 relative overflow-hidden"
+        style={{ background: `linear-gradient(135deg, ${C.card} 0%, ${C.bg} 100%)`, border: `1px solid ${C.border}`, borderLeft: `4px solid ${C.pink}` }}
+      >
+        <div className="flex items-center gap-2 mb-3">
+          <Sparkles className="w-5 h-5" style={{ color: C.pink }} />
+          <h2 className="text-lg font-bold" style={{ color: C.text }}>Executive Summary</h2>
+        </div>
+        <p className="text-sm leading-relaxed" style={{ color: C.textSec }}>
+          {summary.executiveSummary}
+        </p>
+      </motion.div>
+
+      {/* Trend KPIs */}
+      <div className="grid grid-cols-4 gap-4">
+        <TrendCard
+          icon={TrendIcon}
+          label="Sentiment Trend"
+          value={prettify(summary.sentimentTrend)}
+          sub={`${summary.negThisWeek} neg this week vs ${summary.negLastWeek} last`}
+          color={summary.sentimentTrend === 'improving' ? 'emerald' : summary.sentimentTrend === 'worsening' ? 'amber' : 'blue'}
+        />
+        <TrendCard
+          icon={Activity}
+          label="This Week"
+          value={summary.thisWeekCount}
+          sub={`vs ${summary.lastWeekCount} last week`}
+          color="pink"
+        />
+        <TrendCard
+          icon={Hash}
+          label="Bookmark Rate"
+          value={`${summary.bookmarkRate}%`}
+          sub="aspirational, not intent"
+          color="amber"
+        />
+        <TrendCard
+          icon={Target}
+          label="Metric Relevant"
+          value={`${summary.metricRelevantPct}%`}
+          sub={`${summary.metricRelevantCount} of ${summary.totalReviews} reviews`}
+          color="emerald"
+        />
+      </div>
+
+      {/* Top blockers with evidence */}
+      <div className="rounded-xl p-6" style={{ backgroundColor: C.card, border: `1px solid ${C.border}` }}>
+        <h3 className="font-bold mb-1" style={{ color: C.text }}>Top Conversion Blockers — with Evidence</h3>
+        <p className="text-sm mb-4" style={{ color: C.textDim }}>Each blocker backed by real verbatims, workarounds, and opportunity hypotheses</p>
+        <div className="space-y-4">
+          {summary.topBlockers.map((b, i) => (
+            <motion.div
+              key={b.blocker}
+              initial={{ opacity: 0, x: -10 }}
+              animate={{ opacity: 1, x: 0 }}
+              transition={{ delay: i * 0.08 }}
+              className="rounded-lg p-4"
+              style={{ backgroundColor: C.bg, border: `1px solid ${C.border}`, borderLeft: `3px solid ${i === 0 ? C.pink : C.border}` }}
+            >
+              <div className="flex items-start justify-between mb-3">
+                <div>
+                  <div className="flex items-center gap-2">
+                    <span className="text-xs font-bold" style={{ color: i === 0 ? C.pink : C.textDim }}>#{i + 1}</span>
+                    <span className="font-semibold" style={{ color: C.text }}>{b.label}</span>
+                  </div>
+                  <div className="text-xs mt-0.5" style={{ color: C.textDim }}>
+                    {b.count} reviews · {b.pct}% of all feedback
+                    {b.topSegment && ` · ${b.topSegment.pct}% from ${prettify(b.topSegment.segment)}`}
+                  </div>
+                </div>
+                <div className="w-20 h-1.5 rounded-full overflow-hidden" style={{ backgroundColor: C.border }}>
+                  <div className="h-full rounded-full" style={{ width: `${b.pct * 3}%`, backgroundColor: i === 0 ? C.pink : C.textDim }} />
+                </div>
+              </div>
+
+              {/* Verbatims */}
+              {b.verbatims.length > 0 && (
+                <div className="space-y-2">
+                  {b.verbatims.slice(0, 2).map((v, j) => (
+                    <div key={j} className="text-xs rounded p-2.5" style={{ backgroundColor: C.card, border: `1px solid ${C.border}` }}>
+                      <p className="italic" style={{ color: C.textSec }}>"{v.text}"</p>
+                      <span className="text-[10px] mt-1 inline-block" style={{ color: C.textDim }}>— {v.source}</span>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              {/* Workarounds + Opportunities */}
+              {(b.workarounds.length > 0 || b.opportunities.length > 0) && (
+                <div className="grid grid-cols-2 gap-3 mt-3 pt-3" style={{ borderTop: `1px solid ${C.border}` }}>
+                  {b.workarounds.length > 0 && (
+                    <div>
+                      <div className="text-[10px] font-semibold uppercase tracking-wider mb-1" style={{ color: C.amber }}>User Workarounds</div>
+                      <div className="text-xs space-y-0.5" style={{ color: C.textSec }}>
+                        {b.workarounds.map((w, k) => <div key={k}>• {w.slice(0, 80)}{w.length > 80 ? '…' : ''}</div>)}
+                      </div>
+                    </div>
+                  )}
+                  {b.opportunities.length > 0 && (
+                    <div>
+                      <div className="text-[10px] font-semibold uppercase tracking-wider mb-1" style={{ color: C.emerald }}>Opportunity Hypotheses</div>
+                      <div className="text-xs space-y-0.5" style={{ color: C.textSec }}>
+                        {b.opportunities.map((o, k) => <div key={k}>• {o.slice(0, 80)}{o.length > 80 ? '…' : ''}</div>)}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
+            </motion.div>
+          ))}
+        </div>
+      </div>
+
+      {/* Workaround patterns */}
+      {summary.workaroundPatterns.length > 0 && (
+        <div className="rounded-xl p-6" style={{ backgroundColor: C.card, border: `1px solid ${C.border}` }}>
+          <h3 className="font-bold mb-1" style={{ color: C.text }}>What Users Do Outside the App</h3>
+          <p className="text-sm mb-4" style={{ color: C.textDim }}>Workaround patterns — each is a signal of an unmet in-app need</p>
+          <div className="grid grid-cols-3 gap-3">
+            {summary.workaroundPatterns.map((w, i) => (
+              <div key={i} className="rounded-lg p-4" style={{ backgroundColor: C.bg, border: `1px solid ${C.border}` }}>
+                <div className="flex items-center justify-between mb-2">
+                  <ExternalLink className="w-4 h-4" style={{ color: C.blue }} />
+                  <span className="text-lg font-bold" style={{ color: C.text }}>{w.count}</span>
+                </div>
+                <div className="text-sm font-medium" style={{ color: C.textSec }}>{w.pattern}</div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* Top categories this week */}
+      <div className="rounded-xl p-6" style={{ backgroundColor: C.card, border: `1px solid ${C.border}` }}>
+        <h3 className="font-bold mb-1" style={{ color: C.text }}>Top Categories This Week</h3>
+        <p className="text-sm mb-4" style={{ color: C.textDim }}>What users have been talking about in the last 7 days</p>
+        <div className="flex gap-3">
+          {summary.topCategories.map((c, i) => (
+            <div key={i} className="flex-1 rounded-lg p-4" style={{ backgroundColor: C.bg, border: `1px solid ${C.border}` }}>
+              <div className="text-2xl font-bold" style={{ color: C.pink }}>{c.count}</div>
+              <div className="text-xs mt-0.5" style={{ color: C.textSec }}>{prettify(c.category)}</div>
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+  )
+}
+
+function generateMarkdown(s: SummaryData): string {
+  let md = `# AI Discovery Engine — Executive Summary\n\n`
+  md += `**Generated:** ${new Date(s.generatedAt).toLocaleString()}\n`
+  md += `**Total reviews analyzed:** ${s.totalReviews}\n\n`
+  md += `## Executive Summary\n\n${s.executiveSummary}\n\n`
+  md += `## Key Metrics\n\n`
+  md += `- **Sentiment trend:** ${prettify(s.sentimentTrend)} (${s.negThisWeek} negative this week vs ${s.negLastWeek} last week)\n`
+  md += `- **This week:** ${s.thisWeekCount} reviews (vs ${s.lastWeekCount} last week)\n`
+  md += `- **Bookmark rate:** ${s.bookmarkRate}% (aspirational, not purchase intent)\n`
+  md += `- **Metric relevant:** ${s.metricRelevantPct}% (${s.metricRelevantCount} of ${s.totalReviews} reviews)\n\n`
+  md += `## Top Conversion Blockers\n\n`
+  s.topBlockers.forEach((b, i) => {
+    md += `### ${i + 1}. ${b.label} (${b.count} reviews, ${b.pct}%)\n`
+    if (b.topSegment) md += `- **Top segment:** ${prettify(b.topSegment.segment)} (${b.topSegment.pct}%)\n`
+    if (b.verbatims[0]) md += `- **Verbatim:** "${b.verbatims[0].text}"\n`
+    if (b.workarounds[0]) md += `- **Workaround:** ${b.workarounds[0]}\n`
+    if (b.opportunities[0]) md += `- **Opportunity:** ${b.opportunities[0]}\n`
+    md += `\n`
+  })
+  if (s.workaroundPatterns.length > 0) {
+    md += `## User Workaround Patterns\n\n`
+    s.workaroundPatterns.forEach(w => {
+      md += `- **${w.pattern}** (${w.count} mentions)\n`
+    })
+  }
+  return md
 }
 
 // ============================================================================
@@ -1041,14 +1371,50 @@ function StatCard({ icon: Icon, label, value, sub, color }: { icon: any; label: 
   }
   const c = colorMap[color] || colorMap.pink
   return (
-    <div className="rounded-xl p-5 transition" style={{ backgroundColor: C.card, border: `1px solid ${C.border}` }}>
+    <motion.div
+      initial={{ opacity: 0, y: 10 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.3 }}
+      whileHover={{ y: -2 }}
+      className="rounded-xl p-5 transition"
+      style={{ backgroundColor: C.card, border: `1px solid ${C.border}` }}
+    >
       <div className="w-10 h-10 rounded-lg flex items-center justify-center mb-3" style={{ backgroundColor: c.bg }}>
         <Icon className="w-5 h-5" style={{ color: c.text }} />
       </div>
       <div className="text-2xl font-bold" style={{ color: C.text }}>{value}</div>
       <div className="text-sm font-medium mt-0.5" style={{ color: C.textSec }}>{label}</div>
       <div className="text-xs mt-1" style={{ color: C.textDim }}>{sub}</div>
-    </div>
+    </motion.div>
+  )
+}
+
+function TrendCard({ icon: Icon, label, value, sub, color }: { icon: any; label: string; value: any; sub: string; color: string }) {
+  const colorMap: Record<string, { bg: string; text: string }> = {
+    pink: { bg: C.pinkGlow, text: C.pink },
+    emerald: { bg: 'rgba(16,185,129,0.1)', text: C.emerald },
+    blue: { bg: 'rgba(59,130,246,0.1)', text: C.blue },
+    amber: { bg: 'rgba(245,158,11,0.1)', text: C.amber },
+  }
+  const c = colorMap[color] || colorMap.pink
+  return (
+    <motion.div
+      initial={{ opacity: 0, y: 10 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.3 }}
+      whileHover={{ y: -2 }}
+      className="rounded-xl p-5"
+      style={{ backgroundColor: C.card, border: `1px solid ${C.border}` }}
+    >
+      <div className="flex items-center justify-between mb-3">
+        <div className="w-10 h-10 rounded-lg flex items-center justify-center" style={{ backgroundColor: c.bg }}>
+          <Icon className="w-5 h-5" style={{ color: c.text }} />
+        </div>
+      </div>
+      <div className="text-2xl font-bold" style={{ color: C.text }}>{value}</div>
+      <div className="text-sm font-medium mt-0.5" style={{ color: C.textSec }}>{label}</div>
+      <div className="text-xs mt-1" style={{ color: C.textDim }}>{sub}</div>
+    </motion.div>
   )
 }
 

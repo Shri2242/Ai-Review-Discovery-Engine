@@ -84,3 +84,56 @@ Assignment alignment concerns flagged to user:
 1. Data is currently seeded (62 reviews) — real Reddit collection is wired but blocked by sandbox. GitHub Action will collect live data when deployed.
 2. Scale: 62 reviews is small for "at scale" — should increase seed volume or rely on live collection post-deployment
 3. "Deployed to production" requirement: app runs on localhost:3000 in sandbox. For submission, must deploy to Vercel/Railway for a public URL. GitHub Action is configured to hit `${{ secrets.APP_URL }}`.
+
+---
+Task ID: 3
+Agent: Main (Z.ai Code) — Auto-review cron
+Task: QA testing + bug fixes + new features (Insights view, trend chart, export, animations)
+
+Work Log:
+- Read worklog.md to understand prior progress (Tasks 1 & 2 completed)
+- Performed QA testing via agent-browser across all 6 views — all rendering correctly
+- **BUG FIX**: Found 15 reviews stuck in "failed" state from earlier LLM timeout. Created check-status.ts script to reset failed→pending, then reprocessed all 15 successfully. Now 62/62 completed (was 47/62).
+- **BUG FIX**: Updated /api/process route to auto-reset failed reviews to pending at the start of each run, preventing future stuck states.
+- **NEW FEATURE**: Built /api/insights/summary endpoint — automated weekly summary with:
+  - Executive summary text (auto-generated from top blocker + sentiment trend + bookmark rate)
+  - Sentiment trend detection (improving/worsening/stable week-over-week)
+  - Top 5 blockers with verbatims, workarounds, opportunity hypotheses, segment skew
+  - Workaround pattern categorization (visits store, checks Instagram, watches YouTube, asks friends, checks competitors, waits for sales)
+  - Bookmark rate calculation (aspirational vs genuine intent)
+  - Metric relevance percentage
+- **NEW VIEW**: Built InsightsView (7th nav item) with:
+  - Executive summary banner with pink left-border accent
+  - 4 trend KPI cards (Sentiment Trend, This Week, Bookmark Rate, Metric Relevant)
+  - Top blockers list with animated entry, verbatims, workarounds, opportunities
+  - Workaround patterns grid (what users do outside the app)
+  - Top categories this week
+  - "Copy as Markdown" export button — generates formatted markdown for deck inclusion
+- **NEW CHART**: Added Sentiment Trend area chart on Dashboard (last 30 days) with gradient fills for positive (emerald) and negative (red) sentiments. Built /api/insights/trend endpoint that groups reviews by day.
+- **NEW FEATURE**: Export button on Opportunities detail panel — copies opportunity details as formatted markdown to clipboard (for deck/PM artifact use)
+- **STYLING IMPROVEMENTS**:
+  - Added framer-motion page transitions (AnimatePresence with fade+slide between views)
+  - StatCard and TrendCard now animate in on mount with y-offset transition
+  - Cards have whileHover y:-2 micro-interaction
+  - Top blockers in Insights view stagger-animate in sequence
+  - Executive summary banner has scale-in animation
+- All 7 views verified via agent-browser: Dashboard, Opportunities, Insights, Sources, Reviews, Ask AI, Segments
+- Lint clean (0 errors in my source files; 7 errors are all in uploaded reference project)
+
+Stage Summary:
+- **All 62 reviews now AI-processed** (was 47/62, fixed the stuck "failed" state bug)
+- **9 opportunities identified and ranked** (top: Wishlist Overwhelm 84.5/100, Styling Doubt 82.9/100, Social Proof Absence 79.7/100)
+- **New Insights view** added as 7th nav item — automated executive summary with trend detection and markdown export
+- **Sentiment trend chart** added to Dashboard — 30-day time series with gradient area fills
+- **Export features** added to both Insights (copy summary as markdown) and Opportunities (copy opportunity details as markdown)
+- **Framer-motion animations** throughout — page transitions, card entrances, hover micro-interactions
+- **Bug fix**: /api/process now auto-resets failed reviews to pending, preventing future stuck states
+
+Key files added/modified:
+- `src/app/api/insights/summary/route.ts` — NEW: Weekly summary with trend detection
+- `src/app/api/insights/trend/route.ts` — NEW: 30-day sentiment time series
+- `src/app/api/process/route.ts` — MODIFIED: Auto-reset failed→pending
+- `scripts/check-status.ts` — NEW: DB status diagnostic tool
+- `src/app/page.tsx` — MODIFIED: Added InsightsView (7th view), trend chart, export buttons, framer-motion animations, TrendCard component
+
+Current app state: 7 views, 62/62 reviews processed, 9 opportunities, 4 API endpoints, dark bold theme with animations

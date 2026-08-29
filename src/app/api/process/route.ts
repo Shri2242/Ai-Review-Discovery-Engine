@@ -2,9 +2,15 @@ import { NextResponse } from 'next/server'
 import { db } from '@/lib/db'
 import { analyzeReviewBatch } from '@/lib/ai'
 
-// POST /api/process — run AI extraction on all pending reviews in batches of 15
+// POST /api/process — run AI extraction on all pending (and failed) reviews in batches of 15
 export async function POST() {
   try {
+    // Auto-reset failed reviews back to pending so they get retried
+    await db.review.updateMany({
+      where: { processingStatus: 'failed' },
+      data: { processingStatus: 'pending' },
+    })
+
     const pending = await db.review.findMany({
       where: { processingStatus: 'pending' },
       take: 60,
